@@ -53,5 +53,13 @@ computer vision (colour spaces, Canny, contrast, LBP), image feature extraction 
 Lasso/ElasticNet/RF selection, model training, photo-vs-tabular evaluation and explainability.
 
 ## Experiment tracking & data versioning
-- **MLflow:** `python -m app.train` logs every experiment (nested runs) to `mlflow.db`. View with `mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+- **MLflow:** `python -m app.train` logs every experiment as nested runs (params, RMSE/MAE/R², artifacts) and registers
+  the deployed pipelines as `photo-aware-price-base` / `photo-aware-price-photo` in the Model Registry, moving the
+  `@champion` alias to the new version.
+  - Local (default): tracking store `sqlite:///mlflow.db` → `make mlflow-ui` → http://localhost:5000
+  - Server: `docker compose up mlflow` (or `make mlflow-server`), then
+    `MLFLOW_TRACKING_URI=http://localhost:5000 python -m app.train`
+  - Serve from the registry: `MODEL_SOURCE=mlflow uvicorn app.api:app` loads `models:/photo-aware-price-*@champion`
+    instead of `artifacts/*.joblib` (default `MODEL_SOURCE=local`, used by Streamlit Cloud).
+  - Hosted (e.g. DagsHub / Databricks): set `MLFLOW_TRACKING_URI`, `MLFLOW_TRACKING_USERNAME`, `MLFLOW_TRACKING_PASSWORD`.
 - **DVC:** `dvc.yaml` defines the `train` stage; `dvc.lock` pins the hashes of `dataset/`, code and artifacts. `dvc status` shows whether data or code changed; `dvc repro` retrains.

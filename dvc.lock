@@ -5,16 +5,16 @@ stages:
     deps:
     - path: app/config.py
       hash: md5
-      md5: ecb7a8191e69571f2e2e74ab365d885a
-      size: 1617
+      md5: 94b85dbf9fad1527f3df3f71a0a46425
+      size: 2025
     - path: app/cv_features.py
       hash: md5
       md5: 98833f70d273fef24f7f6108ca018259
       size: 5692
     - path: app/train.py
       hash: md5
-      md5: f0a1c2ffeb926302b59cac92f5303bbe
-      size: 19579
+      md5: 6b298b81c59df10c2679ada0ea4becd5
+      size: 20831
     - path: dataset/AmesHousing.csv
       hash: md5
       md5: e51b90d390c1370073753970e322601f

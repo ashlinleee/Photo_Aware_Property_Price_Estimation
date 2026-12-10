@@ -28,9 +28,23 @@ def results():
     return json.loads(p.read_text())
 
 
+def _mlflow_models():
+    import mlflow
+    import mlflow.sklearn
+    mlflow.set_tracking_uri(C.MLFLOW_URI)
+    out = {}
+    for k in ("base", "photo"):
+        uri = f"models:/{C.MLFLOW_MODEL}-{k}@champion"
+        cols = [c["name"] for c in mlflow.models.get_model_info(uri).signature.inputs.to_dict()]
+        out[k] = {"model": mlflow.sklearn.load_model(uri), "columns": cols, "photo": k == "photo"}
+    return out
+
+
 @lru_cache
 def models():
     try:
+        if C.MODEL_SOURCE == "mlflow":
+            return _mlflow_models()
         return {k: joblib.load(C.ART_DIR / f"model_{k}.joblib") for k in ("base", "photo")}
     except Exception as e:
         raise HTTPException(500, f"Could not load models ({type(e).__name__}: {e}). "

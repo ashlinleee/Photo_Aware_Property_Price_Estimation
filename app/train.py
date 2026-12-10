@@ -299,7 +299,7 @@ def log_mlflow(results):
         import mlflow
     except ImportError:
         print("mlflow not installed - skipping experiment tracking"); return
-    mlflow.set_tracking_uri(f"sqlite:///{C.ROOT / 'mlflow.db'}")
+    mlflow.set_tracking_uri(C.MLFLOW_URI)
     mlflow.set_experiment("photo-aware-price")
     tab = results["tabular"]
     runs = [(f"scaling/{r['model']}/{r['scaler']}", dict(model=r["model"], scaler=r["scaler"]), r) for r in tab["scaling"]]
@@ -322,6 +322,28 @@ def log_mlflow(results):
                 mlflow.log_metrics({k: m[k] for k in ("rmse", "mae", "r2", "rmse_log", "cv_rmse_log")})
         for f in ("results.json", "image_features.csv", "model_base.joblib", "model_photo.joblib", "cv_classifier.joblib"):
             mlflow.log_artifact(str(C.ART_DIR / f))
+        register_models(mlflow)
+
+
+def register_models(mlflow):
+    """Log the deployed pipelines to the MLflow Model Registry and point the 'champion' alias at the new version."""
+    import mlflow.sklearn
+    from mlflow.models import infer_signature
+    client = mlflow.MlflowClient()
+    for k in ("base", "photo"):
+        b = joblib.load(C.ART_DIR / f"model_{k}.joblib")
+        X = pd.DataFrame([np.zeros(len(b["columns"]))], columns=b["columns"])
+        kw = dict(registered_model_name=f"{C.MLFLOW_MODEL}-{k}", signature=infer_signature(X, b["model"].predict(X)),
+                  input_example=X)
+        import inspect
+        if "skops_trusted_types" in inspect.signature(mlflow.sklearn.log_model).parameters:
+            kw["skops_trusted_types"] = ["sklearn.tree._tree.Tree"]  # our own GradientBoosting trees
+        try:
+            info = mlflow.sklearn.log_model(b["model"], name=f"model_{k}", **kw)
+        except TypeError:  # mlflow < 2.20 uses artifact_path
+            info = mlflow.sklearn.log_model(b["model"], artifact_path=f"model_{k}", **kw)
+        client.set_registered_model_alias(f"{C.MLFLOW_MODEL}-{k}", "champion", info.registered_model_version)
+        print("registered", f"{C.MLFLOW_MODEL}-{k}", "v" + str(info.registered_model_version))
 
 
 def main():

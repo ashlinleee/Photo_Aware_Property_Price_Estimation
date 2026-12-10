@@ -23,6 +23,13 @@ ART_DIR = ROOT / "artifacts"
 FRONTEND_DIR = ROOT / "frontend"
 SEED = 42
 
+# MLflow: local SQLite store by default; set MLFLOW_TRACKING_URI to use a server (e.g. http://localhost:5000)
+import os  # noqa: E402
+MLFLOW_URI = os.environ.get("MLFLOW_TRACKING_URI", f"sqlite:///{ROOT / 'mlflow.db'}")
+MLFLOW_MODEL = "photo-aware-price"
+# API model source: "local" (artifacts/*.joblib, default) or "mlflow" (registry alias @champion)
+MODEL_SOURCE = os.environ.get("MODEL_SOURCE", "local")
+
 # Form-level tabular features (kept small so the web form stays usable)
 NUM_FEATURES = [
     "Gr Liv Area", "Overall Qual", "Overall Cond", "Year Built", "Year Remod/Add",
