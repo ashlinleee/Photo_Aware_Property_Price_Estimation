@@ -46,3 +46,12 @@ Local: `streamlit run streamlit_app.py` → http://localhost:8501
 2. Go to share.streamlit.io → **Create app** → choose the repository, branch `main`, main file `streamlit_app.py`.
 3. Under **Advanced settings**, choose Python **3.12**, then click **Deploy**.
 If the saved models don't match the cloud's scikit-learn version, the app retrains once on first start (about 3 minutes), then loads instantly.
+
+## Notebooks
+`notebooks/01…10` walk through EDA & leakage audit, preprocessing, scaling, polynomial/interaction features,
+computer vision (colour spaces, Canny, contrast, LBP), image feature extraction & multi-photo aggregation,
+Lasso/ElasticNet/RF selection, model training, photo-vs-tabular evaluation and explainability.
+
+## Experiment tracking & data versioning
+- **MLflow:** `python -m app.train` logs every experiment (nested runs) to `mlflow.db`. View with `mlflow ui --backend-store-uri sqlite:///mlflow.db`.
+- **DVC:** `dvc.yaml` defines the `train` stage; `dvc.lock` pins the hashes of `dataset/`, code and artifacts. `dvc status` shows whether data or code changed; `dvc repro` retrains.

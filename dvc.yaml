@@ -1,0 +1,18 @@
+stages:
+  train:
+    cmd: python -m app.train
+    deps:
+      - dataset/AmesHousing.csv
+      - dataset/Property listing photos.v2i.folder
+      - app/train.py
+      - app/cv_features.py
+      - app/config.py
+    outs:
+      # cache: false keeps artifacts in git so Streamlit Cloud / Docker can load them directly
+      - artifacts/model_base.joblib: {cache: false}
+      - artifacts/model_photo.joblib: {cache: false}
+      - artifacts/cv_classifier.joblib: {cache: false}
+      - artifacts/cv_index.npz: {cache: false}
+      - artifacts/image_features.csv: {cache: false}
+    metrics:
+      - artifacts/results.json: {cache: false}

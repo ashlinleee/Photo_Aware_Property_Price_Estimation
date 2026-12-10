@@ -39,8 +39,34 @@ def photo_scores(bgr) -> dict:
     rg, yb = r - g, 0.5 * (r + g) - b
     colorfulness = float((np.hypot(rg.std(), yb.std()) + 0.3 * np.hypot(rg.mean(), yb.mean())) / 100.0)
     sharpness = float(np.log1p(cv2.Laplacian(gray, cv2.CV_64F).var()))
+    # contrast: RMS contrast of the grayscale image (std / 255)
+    contrast = float(gray.std() / 255.0)
+    # lbp_entropy: normalised entropy of the uniform-LBP histogram (0 = flat surfaces, 1 = rich texture)
+    h = lbp_hist(gray)
+    lbp_entropy = float(-(h[h > 0] * np.log2(h[h > 0])).sum() / np.log2(len(h)))
     return dict(brightness=brightness, edge_density=edge_density, clutter=clutter,
-                colorfulness=colorfulness, sharpness=sharpness)
+                colorfulness=colorfulness, sharpness=sharpness, contrast=contrast, lbp_entropy=lbp_entropy)
+
+
+_UNIFORM = np.array([bin(i).count("1") if sum(((i >> k) & 1) != ((i >> ((k + 1) % 8)) & 1) for k in range(8)) <= 2
+                     else 9 for i in range(256)])  # uniform patterns -> 0..8, non-uniform -> 9
+
+
+def lbp_hist(gray) -> np.ndarray:
+    """8-neighbour, radius-1 rotation-invariant uniform LBP histogram (10 bins, normalised)."""
+    g = gray.astype(np.int16)
+    c = g[1:-1, 1:-1]
+    code = np.zeros_like(c, dtype=np.uint8)
+    for k, (dy, dx) in enumerate(((-1, -1), (-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1))):
+        code |= ((g[1 + dy:g.shape[0] - 1 + dy, 1 + dx:g.shape[1] - 1 + dx] >= c).astype(np.uint8) << k)
+    h = np.bincount(_UNIFORM[code].ravel(), minlength=10).astype(float)
+    return h / h.sum()
+
+
+def aggregate_photos(scores: list, how: str = "mean") -> dict:
+    """Combine photo-score dicts of several photos of one property into one dict (mean | max | min)."""
+    f = {"mean": np.mean, "max": np.max, "min": np.min}[how]
+    return {k: float(f([s[k] for s in scores])) for k in scores[0]}
 
 
 def _texture(gray):
@@ -49,7 +75,7 @@ def _texture(gray):
     mag, ang = cv2.cartToPolar(gx, gy, angleInDegrees=True)
     hog, _ = np.histogram(ang % 180, bins=9, range=(0, 180), weights=mag)
     grid = mag.reshape(4, 64, 4, 64).mean(axis=(1, 3)).ravel()  # 4x4 spatial layout
-    return np.concatenate([hog / (hog.sum() + 1e-9), grid / (grid.sum() + 1e-9)])
+    return np.concatenate([hog / (hog.sum() + 1e-9), grid / (grid.sum() + 1e-9), lbp_hist(gray)])
 
 
 def descriptor(bgr, space: str = "hsv", texture: bool = True) -> np.ndarray:

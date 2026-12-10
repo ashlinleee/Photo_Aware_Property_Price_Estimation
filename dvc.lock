@@ -1,0 +1,51 @@
+schema: '2.0'
+stages:
+  train:
+    cmd: python -m app.train
+    deps:
+    - path: app/config.py
+      hash: md5
+      md5: ecb7a8191e69571f2e2e74ab365d885a
+      size: 1617
+    - path: app/cv_features.py
+      hash: md5
+      md5: 98833f70d273fef24f7f6108ca018259
+      size: 5692
+    - path: app/train.py
+      hash: md5
+      md5: f0a1c2ffeb926302b59cac92f5303bbe
+      size: 19579
+    - path: dataset/AmesHousing.csv
+      hash: md5
+      md5: e51b90d390c1370073753970e322601f
+      size: 963738
+    - path: dataset/Property listing photos.v2i.folder
+      hash: md5
+      md5: 2cf43eea4287b7535951ecf051916978.dir
+      size: 10882061
+      nfiles: 157
+    outs:
+    - path: artifacts/cv_classifier.joblib
+      hash: md5
+      md5: 1a977307e1c58d61e3ace33723800ebd
+      size: 6929
+    - path: artifacts/cv_index.npz
+      hash: md5
+      md5: 95321cfd061158a8b4fffaf4b38eedba
+      size: 244344
+    - path: artifacts/image_features.csv
+      hash: md5
+      md5: b8db5b003b26396ae7cac49dc7006ac2
+      size: 35146
+    - path: artifacts/model_base.joblib
+      hash: md5
+      md5: e1d35923a8648cfcb831452d0e4c6bf6
+      size: 530535
+    - path: artifacts/model_photo.joblib
+      hash: md5
+      md5: e617875096340ec5f2479131dd64f586
+      size: 532186
+    - path: artifacts/results.json
+      hash: md5
+      md5: 2b32f788d0f57e3ade5eaa024601f63d
+      size: 32841

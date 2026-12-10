@@ -139,7 +139,7 @@ async function analysePhoto(file) {
   try {
     const r = await fetch('/api/analyze-photo', { method: 'POST', body: fd }); const d = await r.json();
     if (!r.ok) throw new Error(d.detail);
-    const sc = d.scores, max = { brightness: 1, edge_density: .3, clutter: 1, colorfulness: 1, sharpness: 10 };
+    const sc = d.scores, max = { brightness: 1, edge_density: .3, clutter: 1, colorfulness: 1, sharpness: 10, contrast: .5, lbp_entropy: 1 };
     if (!d.accepted) {
       $('#photoResult').innerHTML = `<h3>Photo rejected</h3><p>This image is outside what the model was trained on, so no label or scores are reported.</p><ul class="findings">${d.reasons.map(r => `<li>${r}</li>`).join('')}</ul>`;
       $('#neighbours').innerHTML = '<p class="muted">No reliable match.</p>'; return;

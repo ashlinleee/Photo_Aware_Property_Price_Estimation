@@ -31,5 +31,5 @@ NUM_FEATURES = [
 ]
 CAT_FEATURES = ["Neighborhood"]
 QUAL_MAP = {"Ex": 5, "Gd": 4, "TA": 3, "Fa": 2, "Po": 1}
-PHOTO_SCORES = ["brightness", "edge_density", "clutter", "colorfulness", "sharpness"]
+PHOTO_SCORES = ["brightness", "edge_density", "clutter", "colorfulness", "sharpness", "contrast", "lbp_entropy"]
 PHOTO_FEATURES = [f"{v}_{s}" for v in ("ext", "int") for s in PHOTO_SCORES]

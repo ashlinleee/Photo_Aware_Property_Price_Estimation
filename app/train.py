@@ -15,7 +15,7 @@ from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, PolynomialFeatures, RobustScaler, StandardScaler
 
 from . import config as C
-from .cv_features import classifier_features, descriptor, knn_label, load_image, photo_scores
+from .cv_features import aggregate_photos, classifier_features, descriptor, knn_label, load_image, photo_scores
 
 # Deprecation notices from newer scikit-learn (e.g. LogisticRegression C -> alpha) don't change results
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -92,6 +92,8 @@ def cv_experiments(imgs):
     df = pd.DataFrame([{k: r[k] for k in ["label", *C.PHOTO_SCORES]} for r in imgs])
     out["score_stats"] = df.groupby("label")[C.PHOTO_SCORES].mean().round(4).to_dict(orient="index")
     out["counts"] = df["label"].value_counts().to_dict()
+    pd.DataFrame([{k: r[k] for k in ["path", "split", "label", *C.PHOTO_SCORES]} for r in imgs]).to_csv(
+        C.ART_DIR / "image_features.csv", index=False)  # image feature dataset
     ref = df[[r["split"] != "test" for r in imgs]][C.PHOTO_SCORES]  # train+valid only
     out["score_range"] = {s: [float(ref[s].min()), float(ref[s].max())] for s in C.PHOTO_SCORES}
     out["config"] = dict(space=space, texture=texture, metric=metric)
@@ -107,11 +109,16 @@ def load_ames():
     return df
 
 
-def link_photos(df, imgs, mode):
+# Columns known only at/after sale (or derived from the target) - never used as features
+LEAKY = ["SalePrice", "Mo Sold", "Yr Sold", "Sale Type", "Sale Condition", "Order", "PID"]
+
+
+def link_photos(df, imgs, mode, n_photos=1, how="mean"):
     """Assign one exterior + one interior photo per house.
     random  : uniform seeded draw -> honest test (photos carry no price signal by construction)
     aligned : simulated portal where better homes get better-looking photos (rank-matched on a
-              photo appeal score with noise) -> tests whether photo scores add value *beyond* tabular quality."""
+              photo appeal score with noise) -> tests whether photo scores add value *beyond* tabular quality.
+    n_photos > 1: each house gets n photos per view (neighbours in the drawn rank) aggregated with `how`."""
     r = np.random.default_rng(C.SEED + (0 if mode == "random" else 1))
     out = {}
     for view in ("exterior", "interior"):
@@ -126,8 +133,16 @@ def link_photos(df, imgs, mode):
             q = pd.Series(latent).rank(pct=True).values
             pick = order[np.clip((q * len(pool) + r.normal(0, len(pool) * 0.1, len(df))).astype(int), 0, len(pool) - 1)]
         pre = "ext" if view == "exterior" else "int"
-        for s in C.PHOTO_SCORES:
-            out[f"{pre}_{s}"] = pool[s].values[pick]
+        if n_photos == 1:
+            for s in C.PHOTO_SCORES:
+                out[f"{pre}_{s}"] = pool[s].values[pick]
+        else:
+            recs = pool.to_dict("records")
+            picks = [np.clip(pick + j if mode == "aligned" else r.integers(0, len(pool), len(df)), 0, len(pool) - 1)
+                     for j in range(n_photos)]
+            agg = [aggregate_photos([recs[o[i]] for o in picks], how) for i in range(len(df))]
+            for s in C.PHOTO_SCORES:
+                out[f"{pre}_{s}"] = np.array([a[s] for a in agg])
     return df.assign(**out)
 
 
@@ -179,9 +194,10 @@ def gbr():
 
 def tabular_experiments(base_df, imgs):
     nbs = sorted(base_df["Neighborhood"].unique())
+    assert not set(LEAKY) & set(C.NUM_FEATURES + C.CAT_FEATURES), "leaky column in feature set"
     y = np.log1p(base_df["SalePrice"].values)
     idx_tr, idx_te = train_test_split(np.arange(len(base_df)), test_size=0.2, random_state=C.SEED)
-    res = {"n_rows": int(len(base_df)), "n_train": int(len(idx_tr)), "n_test": int(len(idx_te))}
+    res = {"leakage_excluded": LEAKY, "n_rows": int(len(base_df)), "n_train": int(len(idx_tr)), "n_test": int(len(idx_te))}
 
     def split(X):
         return X.iloc[idx_tr], y[idx_tr], X.iloc[idx_te], y[idx_te]
@@ -246,6 +262,19 @@ def tabular_experiments(base_df, imgs):
             top_lasso=sorted(([c, float(v)] for c, v in coef.items() if v != 0), key=lambda t: -abs(t[1]))[:15],
             top_rf=sorted(([c, float(v)] for c, v in imp.items()), key=lambda t: -t[1])[:15],
         )
+        # 5) Tabular + only the photo features Lasso kept (non-zero coefficient)
+        kept = [c for c in photo_cols if coef[c] != 0]
+        Xs = Xw[[c for c in cols if c not in photo_cols or c in kept]]
+        for mn, mk in (("Lasso", lasso), ("GradientBoosting", gbr)):
+            ms = fit_eval(make_pipeline(StandardScaler(), mk()), *split(Xs))
+            res.setdefault("photo_selected", []).append(dict(linkage=mode, model=mn, kept=kept, n_features=int(Xs.shape[1]), **ms))
+            print("photo-selected", mode, mn, len(kept), round(ms["rmse"]))
+        # 6) Multi-photo aggregation: 3 photos per view per house, mean vs max
+        for how in ("mean", "max"):
+            Xm = matrix(link_photos(base_df, imgs, mode, n_photos=3, how=how), photo=True, inter=True, neighborhoods=nbs)
+            mm = fit_eval(make_pipeline(StandardScaler(), gbr()), *split(Xm))
+            res.setdefault("photo_multi", []).append(dict(linkage=mode, model="GradientBoosting", n_photos=3, agg=how, **mm))
+            print("photo-multi", mode, how, round(mm["rmse"]))
     return res, nbs
 
 
@@ -262,6 +291,37 @@ def train_deploy(base_df, imgs, nbs):
     defaults = base_df[C.NUM_FEATURES].median().to_dict()
     return dict(defaults=defaults, neighborhoods=nbs,
                 photo_defaults=d[C.PHOTO_FEATURES].median().to_dict())
+
+
+def log_mlflow(results):
+    """Track every experiment as an MLflow run (skipped if mlflow is not installed). View: mlflow ui"""
+    try:
+        import mlflow
+    except ImportError:
+        print("mlflow not installed - skipping experiment tracking"); return
+    mlflow.set_tracking_uri(f"sqlite:///{C.ROOT / 'mlflow.db'}")
+    mlflow.set_experiment("photo-aware-price")
+    tab = results["tabular"]
+    runs = [(f"scaling/{r['model']}/{r['scaler']}", dict(model=r["model"], scaler=r["scaler"]), r) for r in tab["scaling"]]
+    runs += [(f"interactions/{r['feature_set']}/{r['model']}", dict(feature_set=r["feature_set"], model=r["model"]), r)
+             for r in tab["interactions"]]
+    for r in tab["photo"]:
+        for k in ("without", "with_photo"):
+            runs.append((f"photo/{r['linkage']}/{r['model']}/{k}", dict(linkage=r["linkage"], model=r["model"], photo=k), r[k]))
+    runs += [(f"photo_selected/{r['linkage']}/{r['model']}", dict(linkage=r["linkage"], model=r["model"], kept=",".join(r["kept"])), r)
+             for r in tab["photo_selected"]]
+    runs += [(f"photo_multi/{r['linkage']}/{r['agg']}", dict(linkage=r["linkage"], agg=r["agg"], n_photos=3), r)
+             for r in tab["photo_multi"]]
+    with mlflow.start_run(run_name=f"train-{time.strftime('%Y%m%d-%H%M%S')}"):
+        mlflow.log_params(dict(seed=C.SEED, **{f"cv_{k}": v for k, v in results["cv"]["config"].items()}))
+        mlflow.log_metrics(dict(cv_knn_test_acc=results["cv"]["best"]["test_acc"],
+                                cv_clf_test_acc=results["cv"]["classifier"]["test_acc"]))
+        for name, params, m in runs:
+            with mlflow.start_run(run_name=name, nested=True):
+                mlflow.log_params(params)
+                mlflow.log_metrics({k: m[k] for k in ("rmse", "mae", "r2", "rmse_log", "cv_rmse_log")})
+        for f in ("results.json", "image_features.csv", "model_base.joblib", "model_photo.joblib", "cv_classifier.joblib"):
+            mlflow.log_artifact(str(C.ART_DIR / f))
 
 
 def main():
@@ -283,6 +343,10 @@ def main():
     meta = train_deploy(df, imgs, nbs)
     results = dict(cv=cv, tabular=tab, meta=meta, runtime_s=round(time.time() - t, 1), seed=C.SEED)
     (C.ART_DIR / "results.json").write_text(json.dumps(results, indent=2, default=float))
+    try:
+        log_mlflow(results)
+    except Exception as e:  # tracking must never break training/deploy
+        print("mlflow logging failed:", e)
     print("done in", results["runtime_s"], "s")
 
 

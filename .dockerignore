@@ -4,3 +4,8 @@
 tests
 artifacts/train.log
 *.pdf
+notebooks
+mlruns
+mlflow.db
+.dvc/cache
+*.pptx
