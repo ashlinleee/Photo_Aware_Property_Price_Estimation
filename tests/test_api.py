@@ -64,10 +64,24 @@ def test_out_of_domain_photo_rejected():
     assert r.status_code == 422
 
 
-def test_wrong_slot_rejected():
+def test_wrong_slot_used_with_warning():
+    """The user's slot choice wins: a photo the classifier thinks is an interior is still used as the exterior,
+    with a warning (the classifier is ~85% accurate on real web photos, so it must not block the user)."""
     r = client.post("/api/predict", data={"features": "{}"},
                     files={"exterior": ("x.jpg", SAMPLE.read_bytes(), "image/jpeg")})
-    assert r.status_code == 422
+    assert r.status_code == 200
+    p = r.json()["photos"][0]
+    assert p["view"] == "ext" and any("used as the exterior" in w for w in p["warnings"])
+
+
+@pytest.mark.parametrize("name", ["ext_cottage.jpg", "ext_indian_house.jpg"])
+def test_real_world_exteriors_accepted(name):
+    """Real web exterior photos must be accepted in the exterior slot and change the photo-aware estimate."""
+    data = (C.DATA_DIR / "web_photos" / "exterior" / name).read_bytes()
+    a = client.post("/api/analyze-photo", files={"file": (name, data, "image/jpeg")}).json()
+    assert a["accepted"]
+    r = client.post("/api/predict", data={"features": "{}"}, files={"exterior": (name, data, "image/jpeg")})
+    assert r.status_code == 200 and r.json()["photo_effect"] != 0
 
 
 @pytest.mark.parametrize("name", ["olx_bathroom.jpg", "olx_bedroom.jpg"])

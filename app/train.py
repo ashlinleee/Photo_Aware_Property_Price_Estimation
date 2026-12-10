@@ -7,16 +7,16 @@ import joblib
 import numpy as np
 import pandas as pd
 from sklearn.compose import ColumnTransformer
-from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.ensemble import ExtraTreesClassifier, GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import ElasticNetCV, LassoCV, LogisticRegression, RidgeCV
 from sklearn.metrics import confusion_matrix, mean_absolute_error, mean_squared_error, r2_score
-from sklearn.model_selection import KFold, LeaveOneOut, cross_val_predict, cross_val_score, train_test_split
+from sklearn.model_selection import KFold, StratifiedKFold, cross_val_score, train_test_split
 from sklearn.neighbors import KNeighborsRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, PolynomialFeatures, RobustScaler, StandardScaler
 
 from . import config as C
-from .cv_features import aggregate_photos, classifier_features, descriptor, knn_label, load_image, photo_scores
+from .cv_features import aggregate_photos, augment, classifier_features, descriptor, knn_label, load_image, photo_scores
 
 # Deprecation notices from newer scikit-learn (e.g. LogisticRegression C -> alpha) don't change results
 warnings.filterwarnings("ignore", category=FutureWarning)
@@ -33,6 +33,16 @@ def load_images():
                 bgr = load_image(p)
                 rows.append(dict(path=f"{split}/{cls}/{p.name}", split=split, label=cls, bgr=bgr,
                                  **photo_scores(bgr)))
+    return rows
+
+
+def load_web_photos():
+    """Real-world listing-style photos from the web (dataset/web_photos, see CREDITS.csv). Used only to train and
+    cross-validate the interior/exterior classifier, never for the similarity index or the price models."""
+    rows = []
+    for cls in ("exterior", "interior"):
+        for p in sorted((C.DATA_DIR / "web_photos" / cls).glob("*.jpg")):
+            rows.append(dict(path=f"web/{cls}/{p.name}", split="web", label=cls, bgr=load_image(p)))
     return rows
 
 
@@ -71,22 +81,31 @@ def cv_experiments(imgs):
                        test_acc=float(np.mean(np.array(preds) == np.array(y))),
                        confusion=confusion_matrix(y, preds, labels=["exterior", "interior"]).tolist(),
                        labels=["exterior", "interior"])
-    # Final label model: logistic regression on descriptor + scores + scene cues. k-NN scores 100% in-domain
-    # but fails on photos that look different from the training set (e.g. Indian OLX listings); a linear
-    # classifier generalises better. k-NN is kept for similarity search and out-of-domain rejection.
-    # scikit-learn >= 1.10 renamed C to alpha (= 1/C); use whichever this version accepts so no warning is raised
-    reg = {"alpha": 10.0} if "alpha" in LogisticRegression().get_params() else {"C": 0.1}
-    clf = make_pipeline(StandardScaler(), LogisticRegression(**reg, max_iter=5000, class_weight="balanced"))
-    Xi = np.array([classifier_features(r["bgr"]) for r in idx_rows])
-    yi = np.array(labels)
-    loo = float((cross_val_predict(clf, Xi, yi, cv=LeaveOneOut(), n_jobs=-1) == yi).mean())
-    clf.fit(Xi, yi)
+    # Final label model: Extra Trees on scene-layout features (classifier_features), trained with
+    # augmentation on train+valid plus the real-world web photos in dataset/web_photos. k-NN scores 100% in-domain
+    # but labelled most real web exteriors "interior"; it is kept for similarity search only.
+    make_clf = lambda: ExtraTreesClassifier(300, min_samples_leaf=2, class_weight="balanced", random_state=C.SEED, n_jobs=-1)
+    web = load_web_photos()
+    pool = idx_rows + web
+    arng = np.random.default_rng(C.SEED)
+    feats = [np.array([classifier_features(a) for a in augment(r["bgr"], arng)]) for r in pool]  # [orig, aug...]
+    yp = np.array([r["label"] for r in pool])
+    is_web = np.array([r["split"] == "web" for r in pool])
+    oof = np.empty(len(pool), dtype=object)
+    for tr, va in StratifiedKFold(5, shuffle=True, random_state=C.SEED).split(np.zeros(len(pool)), yp):
+        m = make_clf().fit(np.vstack([feats[i] for i in tr]), np.repeat(yp[tr], [len(feats[i]) for i in tr]))
+        oof[va] = m.predict(np.array([feats[i][0] for i in va]))
+    clf = make_clf().fit(np.vstack(feats), np.repeat(yp, [len(f) for f in feats]))
     pc = clf.predict(np.array([classifier_features(r["bgr"]) for r in te]))
-    out["classifier"] = dict(model="LogisticRegression (descriptor + scores + scene cues)", loo_acc=loo,
-                             test_acc=float(np.mean(pc == np.array(y))),
-                             confusion=confusion_matrix(y, pc, labels=["exterior", "interior"]).tolist(),
-                             knn_test_acc=float(np.mean(np.array(preds) == np.array(y))))
-    joblib.dump(clf, C.ART_DIR / "cv_classifier.joblib")
+    web_oof = oof[is_web] == yp[is_web]
+    out["classifier"] = dict(
+        model="ExtraTrees (scene-layout grid features, augmented)", cv_acc=float(np.mean(oof == yp)),
+        web_cv_acc=float(web_oof.mean()) if len(web) else None,
+        web_cv_acc_by_class={c: float(np.mean(oof[is_web & (yp == c)] == c)) for c in ("exterior", "interior")} if len(web) else None,
+        n_train=int(len(pool)), n_web=int(len(web)), test_acc=float(np.mean(pc == np.array(y))),
+        confusion=confusion_matrix(y, pc, labels=["exterior", "interior"]).tolist(),
+        knn_test_acc=float(np.mean(np.array(preds) == np.array(y))))
+    joblib.dump(clf, C.ART_DIR / "cv_classifier.joblib", compress=3)
     np.savez(C.ART_DIR / "cv_index.npz", db=db, labels=np.array(labels),
              paths=np.array([r["path"] for r in idx_rows]))
     # Score distributions per class (for the report / UI)
@@ -321,7 +340,8 @@ def log_mlflow(results):
     with mlflow.start_run(run_name=f"train-{time.strftime('%Y%m%d-%H%M%S')}"):
         mlflow.log_params(dict(seed=C.SEED, **{f"cv_{k}": v for k, v in results["cv"]["config"].items()}))
         mlflow.log_metrics(dict(cv_knn_test_acc=results["cv"]["best"]["test_acc"],
-                                cv_clf_test_acc=results["cv"]["classifier"]["test_acc"]))
+                                cv_clf_test_acc=results["cv"]["classifier"]["test_acc"],
+                                cv_clf_web_cv_acc=results["cv"]["classifier"]["web_cv_acc"] or 0.0))
         for name, params, m in runs:
             with mlflow.start_run(run_name=name, nested=True):
                 mlflow.log_params(params)

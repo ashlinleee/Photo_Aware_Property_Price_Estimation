@@ -125,6 +125,48 @@ def scene_cues(bgr) -> np.ndarray:
     return np.array([sky[: SIZE // 3].mean(), veg.mean(), veg[2 * SIZE // 3:].mean()])
 
 
-def classifier_features(bgr) -> np.ndarray:
-    """Descriptor + photo scores + scene cues, input to the interior/exterior classifier."""
-    return np.concatenate([descriptor(bgr, "hsv", True), list(photo_scores(bgr).values()), scene_cues(bgr)])
+def classifier_features(bgr, n: int = 3) -> np.ndarray:
+    """Scene layout features for the interior/exterior classifier (more robust to new photo sources than raw
+    colour histograms): per cell of an n×n grid, hue vector × saturation, saturation, brightness mean/std, edge
+    density, blue-sky, white and vegetation shares; gradient-orientation histograms of the top and bottom halves; LBP."""
+    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV).astype(np.float32)
+    gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
+    hue, s, v = hsv[..., 0] * np.pi / 90, hsv[..., 1] / 255, hsv[..., 2] / 255
+    mag, ang = cv2.cartToPolar(cv2.Sobel(gray, cv2.CV_32F, 1, 0), cv2.Sobel(gray, cv2.CV_32F, 0, 1), angleInDegrees=True)
+    edges = cv2.Canny(gray, 80, 160) > 0
+    sky = (hsv[..., 0] > 90) & (hsv[..., 0] < 130) & (hsv[..., 1] > 10) & (hsv[..., 2] > 120)  # blue sky, incl. pale haze
+    white = (hsv[..., 1] <= 10) & (hsv[..., 2] > 200)  # overcast sky, white walls or ceilings
+    veg = (hsv[..., 0] > 30) & (hsv[..., 0] < 90) & (hsv[..., 1] > 60) & (hsv[..., 2] > 40)
+    out = []
+    for i in range(n):
+        for j in range(n):
+            c = (slice(i * SIZE // n, (i + 1) * SIZE // n), slice(j * SIZE // n, (j + 1) * SIZE // n))
+            out += [np.cos(hue[c]).mean() * s[c].mean(), np.sin(hue[c]).mean() * s[c].mean(), s[c].mean(), v[c].mean(),
+                    v[c].std(), edges[c].mean(), sky[c].mean(), white[c].mean(), veg[c].mean()]
+    # Sky that touches the top edge of the frame (open sky) vs sky seen through windows: connected components of
+    # sky-or-white pixels that reach row 0
+    skyish = ((sky | white) & ~edges).astype(np.uint8)
+    _, lab, stats, _ = cv2.connectedComponentsWithStats(skyish, connectivity=4)
+    top_ids = np.setdiff1d(np.unique(lab[0][skyish[0] > 0]), [0])
+    top_sky = np.isin(lab, top_ids)
+    out += [top_sky.mean(), top_sky[: SIZE // 3].mean(), (top_sky & sky).mean(), float(skyish[0].mean())]
+    for half in (slice(0, SIZE // 2), slice(SIZE // 2, SIZE)):
+        h, _ = np.histogram(ang[half] % 180, bins=9, range=(0, 180), weights=mag[half])
+        out += list(h / (h.sum() + 1e-9))
+    return np.concatenate([np.array(out, dtype=np.float32), lbp_hist(gray)])
+
+
+def augment(bgr, rng, n: int = 4) -> list:
+    """Original, mirror and n random crop/flip/colour-jitter variants, so the classifier learns layout, not one
+    photo source's framing and colour grading."""
+    out = [bgr, cv2.flip(bgr, 1)]
+    for _ in range(n):
+        w = int(SIZE * rng.uniform(0.7, 1.0)); x0, y0 = rng.integers(0, SIZE - w + 1, 2)
+        x = cv2.resize(bgr[y0:y0 + w, x0:x0 + w], (SIZE, SIZE), interpolation=cv2.INTER_AREA)
+        if rng.random() < 0.5:
+            x = cv2.flip(x, 1)
+        hsv = cv2.cvtColor(x, cv2.COLOR_BGR2HSV).astype(np.float32)
+        hsv[..., 0] = (hsv[..., 0] + rng.uniform(-6, 6)) % 180
+        hsv[..., 1] *= rng.uniform(0.7, 1.3); hsv[..., 2] *= rng.uniform(0.75, 1.25)
+        out.append(cv2.cvtColor(np.clip(hsv, 0, 255).astype(np.uint8), cv2.COLOR_HSV2BGR))
+    return out

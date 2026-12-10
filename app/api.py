@@ -17,7 +17,7 @@ from .train import add_interactions
 app = FastAPI(title="Photo-Aware Property Price Estimation", version="1.0.0")
 app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
 MAX_UPLOAD = 8 * 1024 * 1024
-MIN_AGREEMENT = 0.6  # minimum classifier probability for the predicted view
+MIN_AGREEMENT = 0.6  # below this the view prediction is reported as uncertain
 
 
 @lru_cache
@@ -78,17 +78,22 @@ def analyse(data: bytes, k: int = 5):
     _, _, idx, sims = knn_label(descriptor(bgr, cfg["space"], cfg["texture"]), db, labels, cfg["metric"], k)
     proba = clf.predict_proba([classifier_features(bgr)])[0]
     label, conf = str(clf.classes_[proba.argmax()]), float(proba.max())
-    reasons = []
-    if sims[0] < thr:
-        reasons.append(f"unlike the training photos (best match {sims[0]:.3f} < threshold {thr:.3f})")
     scores = photo_scores(bgr)
-    for s, (lo, hi) in results()["cv"].get("score_range", {}).items():
-        pad = 0.1 * (hi - lo)
-        if not lo - pad <= scores[s] <= hi + pad:
-            reasons.append(f"{s.replace('_', ' ')} {scores[s]:.3f} is outside the training range [{lo:.3f}, {hi:.3f}]")
+    # Hard rejections: only images that are clearly not photographs. Thresholds come from real web listing photos
+    # (dataset/web_photos: contrast >= 0.13, sharpness 4.8-7.5, LBP entropy >= 0.75) versus noise, text and blanks.
+    reasons, warnings = [], []
+    if scores["contrast"] < 0.03 or scores["sharpness"] < 2.5:
+        reasons.append("image is almost uniform (blank or extremely blurred)")
+    if scores["sharpness"] > 9.0:
+        reasons.append(f"image looks like pixel noise (sharpness {scores['sharpness']:.2f} > 9.0)")
+    if scores["lbp_entropy"] < 0.6:
+        reasons.append(f"image looks like text or graphics, not a photo (texture entropy {scores['lbp_entropy']:.2f} < 0.60)")
+    # Soft checks: reported, but the photo is still used
+    if sims[0] < thr:
+        warnings.append(f"looks different from the training photos (best match {sims[0]:.3f} < {thr:.3f}); scores are less certain")
     if conf < MIN_AGREEMENT:
-        reasons.append(f"classifier is unsure of the view ({conf:.0%} < {MIN_AGREEMENT:.0%})")
-    return dict(label=label, confidence=conf, accepted=not reasons, reasons=reasons, threshold=thr,
+        warnings.append(f"classifier is unsure of the view ({conf:.0%})")
+    return dict(label=label, confidence=conf, accepted=not reasons, reasons=reasons, warnings=warnings, threshold=thr,
                 scores=scores,
                 neighbours=[dict(path=paths[i], label=labels[i], similarity=float(s)) for i, s in zip(idx, sims)],
                 config=cfg)
@@ -133,8 +138,9 @@ async def predict(features: str = Form(...), exterior: UploadFile | None = File(
             view = "exterior" if pre == "ext" else "interior"
             if not a["accepted"]:
                 raise HTTPException(422, f"{view.title()} photo rejected: " + "; ".join(a["reasons"]))
-            if a["label"] != view:
-                raise HTTPException(422, f"{view.title()} slot received a photo classified as {a['label']}")
+            if a["label"] != view:  # the user's slot choice wins; the classifier only warns
+                a["warnings"].append(f"classifier thinks this looks like an {a['label']} ({a['confidence']:.0%}); "
+                                     f"used as the {view} photo as you chose")
             used.append(dict(view=pre, **a))
             for s in C.PHOTO_SCORES:
                 photos[f"{pre}_{s}"] = a["scores"][s]

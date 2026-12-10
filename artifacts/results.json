@@ -191,13 +191,20 @@
       ]
     },
     "classifier": {
-      "model": "LogisticRegression (descriptor + scores + scene cues)",
-      "loo_acc": 1.0,
-      "test_acc": 0.9333333333333333,
+      "model": "ExtraTrees (scene-layout grid features, augmented)",
+      "cv_acc": 0.957345971563981,
+      "web_cv_acc": 0.8732394366197183,
+      "web_cv_acc_by_class": {
+        "exterior": 0.8409090909090909,
+        "interior": 0.9259259259259259
+      },
+      "n_train": 211,
+      "n_web": 71,
+      "test_acc": 1.0,
       "confusion": [
         [
-          4,
-          1
+          5,
+          0
         ],
         [
           0,

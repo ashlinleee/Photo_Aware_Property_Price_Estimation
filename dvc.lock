@@ -9,12 +9,12 @@ stages:
       size: 2025
     - path: app/cv_features.py
       hash: md5
-      md5: 98833f70d273fef24f7f6108ca018259
-      size: 5692
+      md5: 82e6519909a7409e041f1e3a219153a8
+      size: 8496
     - path: app/train.py
       hash: md5
-      md5: d6ab839e106cebe709180db65a3b9346
-      size: 21935
+      md5: 50ad6267a884c9e1d2a9f45039640acb
+      size: 23122
     - path: dataset/AmesHousing.csv
       hash: md5
       md5: e51b90d390c1370073753970e322601f
@@ -24,19 +24,24 @@ stages:
       md5: 2cf43eea4287b7535951ecf051916978.dir
       size: 10882061
       nfiles: 157
+    - path: dataset/web_photos
+      hash: md5
+      md5: 1b9ccb0cb24d376b9e1ffd23caa1505c.dir
+      size: 873599
+      nfiles: 72
     outs:
     - path: artifacts/cv_classifier.joblib
       hash: md5
-      md5: 534e3ec4e05f553416ca84ca7a50224a
-      size: 6938
+      md5: c17135a814de52ca9bd17ba0fb27cd43
+      size: 1918887
     - path: artifacts/cv_index.npz
       hash: md5
-      md5: 1d1263f15a6eb088bdbc81a0a0dd1159
+      md5: 95321cfd061158a8b4fffaf4b38eedba
       size: 244344
     - path: artifacts/image_features.csv
       hash: md5
-      md5: bcf66f4ce64063ab44596e1b4ebaf147
-      size: 35149
+      md5: b8db5b003b26396ae7cac49dc7006ac2
+      size: 35146
     - path: artifacts/model_base.joblib
       hash: md5
       md5: fd9ed7d4081585ec0f16f77da3c2d78c
@@ -47,5 +52,5 @@ stages:
       size: 938259
     - path: artifacts/results.json
       hash: md5
-      md5: 800c8f519b42995ca7ff4e7df723e99e
-      size: 32876
+      md5: 22c2c6ea61e5c525cbbde61fe16fa3d2
+      size: 33071

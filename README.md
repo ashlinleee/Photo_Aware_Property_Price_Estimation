@@ -24,6 +24,8 @@ Render: push the repo, then add `render.yaml` as a Blueprint (Docker runtime, he
 ## Photo ↔ house linkage
 The photos come from a separate Roboflow set and are **not** linked to Ames rows. Two seeded linkages are used: **random** (an honest null test) and **aligned** (a simulated portal where better homes get better-looking photos). The deployed photo-aware estimator is trained under aligned linkage so it responds to photo quality; this is a demo assumption, since the evaluation shows photos add no real accuracy. See REPORT.md.
 
+`dataset/web_photos/` holds 71 real-world photos (Wikimedia Commons, OLX listings and live-app test photos; sources in `CREDITS.csv`). They are used only to train and validate the interior/exterior classifier, which reaches 87% on held-out web photos.
+
 ## Push to GitHub
 ```bash
 git init && git add . && git commit -m "Photo-aware property price estimation"

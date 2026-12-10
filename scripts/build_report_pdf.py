@@ -141,8 +141,9 @@ story += [P("Executive Summary", H1),
             f"{usd(gb(('aligned','GradientBoosting')), True)}."),
           P(f"The computer vision work is independently useful: an {best['space'].upper()} + texture descriptor with {best['metric']} "
             f"similarity achieved {best['test_acc']:.0%} held-out test accuracy ({conf[0][0]+conf[1][1]}/{n_test}) for interior/exterior "
-            f"classification. The deployed logistic-regression classifier achieved {clf['test_acc']:.2%} held-out test accuracy "
-            f"({cconf[0][0]+cconf[1][1]}/{n_test}) and {clf['loo_acc']:.0%} leave-one-out accuracy on train+validation."),
+            f"classification. The deployed Extra Trees classifier achieved {clf['test_acc']:.2%} held-out test accuracy "
+            f"({cconf[0][0]+cconf[1][1]}/{n_test}), {clf['cv_acc']:.0%} 5-fold cross-validated accuracy and {clf['web_cv_acc']:.0%} on held-out "
+            f"real-world web photos ({clf['n_web']} images)."),
           P("Key evidence at a glance", H2),
           table(["Area", "Evidence", "Result"], [
               ["Scaling", "16 model/scaler combinations", "Lasso and KNN benefit; Random Forest is invariant"],
@@ -233,7 +234,7 @@ story += [P("4. Classical Computer Vision Methodology", H1),
           table(["Input", "Representation", "Features", "Output"], [[
               "OpenCV decode<br/>Resize INTER_AREA 256×256", "RGB / HSV / greyscale<br/>Canny, gradient, LBP",
               "128-bin colour histogram<br/>+ 35 texture values<br/>(9 orientation + 16 grid + 10 LBP)",
-              f"{best['metric'].capitalize()} k-NN search<br/>Logistic classifier"]], [3.6, 4, 5, 4.4]),
+              f"{best['metric'].capitalize()} k-NN search<br/>Extra Trees classifier"]], [3.6, 4, 5, 4.4]),
           P("Figure 2. Classical computer vision pipeline. Similarity: cosine, χ², Euclidean and histogram intersection.", CAP),
           P("4.1 Image representation", H2),
           P("Each image is decoded with OpenCV, resized to 256×256 and converted from BGR to RGB, HSV and greyscale. HSV separates "
@@ -264,20 +265,23 @@ story += [P("5. Computer Vision Results", H1),
           P(f"The selected k-NN pipeline scores {best['test_acc']:.0%} on the held-out test set ({conf[0][0]}/{sum(conf[0])} exterior, "
             f"{conf[1][1]}/{sum(conf[1])} interior). Greyscale without texture was {min(gray_nt):.1%}–{max(gray_nt):.1%} leave-one-out; "
             f"texture raises greyscale to {min(gray_t):.1%}–{max(gray_t):.1%}, so colour carries most of the signal."),
-          table(["Method", "Leave-one-out (train+valid)", "Test"], [
+          table(["Method", "Validation", "Test"], [
               [f"k-NN {best['space'].upper()} + texture + {best['metric']}", f"{grid[(best['space'], best['texture'], best['metric'])]['loo_acc']:.0%}",
                f"{best['test_acc']:.0%} ({conf[0][0]+conf[1][1]}/{n_test})"],
-              ["Logistic: descriptor + scores + scene cues", f"{clf['loo_acc']:.0%}",
+              [f"Extra Trees: scene-layout features, augmented ({clf['n_train']} images incl. {clf['n_web']} web)", f"{clf['cv_acc']:.0%} (5-fold CV); web photos {clf['web_cv_acc']:.0%}",
                f"{clf['test_acc']:.2%} ({cconf[0][0]+cconf[1][1]}/{n_test}: {cconf[0][0]}/{sum(cconf[0])} exterior, {cconf[1][1]}/{sum(cconf[1])} interior)"]],
               [7, 4.5, 5.5]),
           Spacer(1, 6),
-          P("Two real-world OLX listing photos (bathroom, bedroom) are generalisation checks. The logistic classifier labels both "
-            "as interior and accepts them; k-NN alone labelled one as exterior. Deployment therefore uses the logistic classifier, "
-            "with k-NN for nearest-neighbour evidence and rejection."),
+          P(f"Real-world generalisation is measured on {clf['n_web']} web photos (Wikimedia Commons houses and rooms, OLX listings and "
+            f"live-app test photos). Held out, the classifier gets {clf['web_cv_acc']:.0%} of them right (exteriors "
+            f"{clf['web_cv_acc_by_class']['exterior']:.0%}, interiors {clf['web_cv_acc_by_class']['interior']:.0%}); the earlier histogram-based "
+            "classifier recognised only 27% of the exteriors. Deployment uses this classifier, "
+            "with k-NN for nearest-neighbour evidence."),
           P("5.1 Rejection policy", H2),
-          P("Uploads are accepted only if the best-match similarity is at least the weakest reference best match, all seven photo "
-            "scores are within ±10% of the training range, and classifier confidence is at least 60%. This rejects noise, blank "
-            "images and text screenshots."), PageBreak()]
+          P("Uploads are rejected only when they are clearly not photographs: almost uniform (contrast < 0.03 or sharpness < 2.5), "
+            "pixel noise (sharpness > 9.0) or text/graphics (LBP entropy < 0.60). Every real web photo lies inside these limits. Low "
+            "similarity to the training photos and classifier confidence below 60% are shown as warnings. In the price estimator the "
+            "slot the user chose wins; a disagreeing classifier only warns."), PageBreak()]
 
 # ------------------------------------------------------------------ 6 scaling + FE
 rows = [[m, s, usd(sc[(m, s)]["rmse"]), f"{sc[(m, s)]['r2']:.4f}"] for m in ("Lasso", "Ridge", "KNN", "RandomForest")
@@ -388,8 +392,8 @@ story += [P("9. Reproducibility and MLOps", H1), P("9.1 Reproducible commands", 
           P("Uploads are capped at 8 MB; corrupt data is rejected, and a mismatched slot or failed confidence/similarity/range check "
             "returns HTTP 422."),
           P("9.4 Continuous integration", H2),
-          P("12 pytest tests cover schema, score ranges, self-similarity, predictions, bad inputs, out-of-domain noise, wrong slots "
-            "and real-world fixtures. They pass against the current artifacts."), PageBreak()]
+          P("14 pytest tests cover schema, score ranges, self-similarity, predictions, bad inputs, noise and text rejection, slot "
+            "handling, real-world OLX interiors and web exteriors. They pass against the current artifacts."), PageBreak()]
 
 # ------------------------------------------------------------------ 10 CO
 story += [P("10. Course Outcome Attainment", H1),
@@ -399,7 +403,7 @@ story += [P("10. Course Outcome Attainment", H1),
                "RGB/HSV/grey conversion, Canny, LBP, histograms, descriptors", "Achieved"],
               ["CO2: Implement, evaluate and deploy a reproducible solution",
                "Holdout/CV, RMSE/MAE/R², gain calculations, Docker, API, MLflow, DVC",
-               "24-configuration descriptor/similarity grid, k-NN and logistic classification", "Achieved"]], [4, 5.5, 5.5, 2]),
+               "24-configuration descriptor/similarity grid, k-NN search and Extra Trees classification", "Achieved"]], [4, 5.5, 5.5, 2]),
           P("10.1 Viva-ready evidence", H2),
           P(f"<b>Why is scaling useful?</b> Lasso and KNN change substantially because penalties and distances depend on scale; Random Forest does not.<br/>"
             f"<b>Do interactions help?</b> Hand-crafted terms give GBR a {usd(h_gain, True)} gain; Lasso does not improve; the degree-2 expansion is not worth its cost.<br/>"
@@ -412,7 +416,7 @@ story += [P("10. Course Outcome Attainment", H1),
 story += [P("11. Limitations", H1),
           table(["No.", "Limitation", "Effect", "Mitigation"], [
               ["1", "Photos are not of the Ames houses", "Gain result is simulated, not based on real listing/house pairs", "Use real matched property-photo records"],
-              ["2", "Small image test set", f"Only {n_test} test images; 100% k-NN accuracy has a wide confidence interval (95% lower bound ≈78%)", "Collect more labelled images; report intervals"],
+              ["2", "Small image sets", f"Only {n_test} test images and {clf['n_web']} web photos; the classifier still misses about 1 in {round(1/(1-clf['web_cv_acc']))} real web photos", "Collect more labelled images or use a pretrained CNN/CLIP embedding"],
               ["3", "Synthetic visual appeal", "Aligned linkage uses a synthetic quality/appeal score", "Measure staging, renovation, view and room quality directly"],
               ["4", "Single Ames market (2006–2010)", "May not transfer across geography or time", "Train and monitor by location and period"],
               ["5", "Pre-stretched images", "Roboflow resizing distorts aspect ratio and edge statistics", "Preserve aspect ratio; benchmark augmentation"]],

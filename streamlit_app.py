@@ -57,11 +57,13 @@ def predict(row, nb, photos):
 
 def show_photo_result(a):
     if not a["accepted"]:
-        st.error("Photo rejected — outside what the model was trained on")
+        st.error("Photo rejected: this does not look like a photograph")
         for r in a["reasons"]:
             st.write("•", r)
         return
     st.success(f"Predicted view: **{a['label']}** ({a['confidence']:.0%} confidence)")
+    for w in a.get("warnings", []):
+        st.warning(w)
     st.dataframe(pd.DataFrame([a["scores"]]).T.rename(columns={0: "score"}).round(3), width="stretch")
 
 
@@ -107,12 +109,19 @@ with tabs[1]:
             if f is None:
                 continue
             a = analyse(f.getvalue())
-            if a is None or not a["accepted"] or a["label"] != view:
+            if a is None or not a["accepted"]:
                 ok = False
-                st.error(f"{view.title()} photo rejected: " + ("; ".join(a["reasons"]) if a and a["reasons"]
-                                                               else f"classified as {a['label'] if a else 'invalid'}"))
-            else:
-                photos.update({f"{pre}_{s}": a["scores"][s] for s in C.PHOTO_SCORES})
+                st.error(f"{view.title()} photo rejected: " + ("; ".join(a["reasons"]) if a else "invalid image"))
+                continue
+            # The slot you chose wins; a disagreeing classifier only warns (it is ~87% accurate on real web photos)
+            if a["label"] != view:
+                st.warning(f"{view.title()} photo: the classifier thinks this looks like an {a['label']} "
+                           f"({a['confidence']:.0%}); it is used as the {view} photo as you chose.")
+            for w in a["warnings"]:
+                st.info(f"{view.title()} photo: {w}")
+            photos.update({f"{pre}_{s}": a["scores"][s] for s in C.PHOTO_SCORES})
+            st.success(f"{view.title()} photo added (brightness {a['scores']['brightness']:.2f}, "
+                       f"clutter {a['scores']['clutter']:.2f}, sharpness {a['scores']['sharpness']:.2f})")
         if ok:
             p = predict(row, nb, photos)
             p0 = predict(row, nb, dict(M["photo_defaults"]))["photo"]  # photo model with typical (median) photos
@@ -164,7 +173,7 @@ with tabs[4]:
 with tabs[5]:
     k, b = R["cv"]["classifier"], R["cv"]["best"]
     c = st.columns(3)
-    c[0].metric("Classifier test accuracy", f"{k['test_acc']:.0%}", f"LOO {k['loo_acc']:.1%}")
+    c[0].metric("Classifier test accuracy", f"{k['test_acc']:.0%}", f"real web photos {k['web_cv_acc']:.0%} (held out)")
     c[1].metric("k-NN test accuracy", f"{b['test_acc']:.0%}")
     c[2].metric("Similarity search", f"{b['space'].upper()} · {b['metric']}")
     g = pd.DataFrame([r for r in R["cv"]["grid"] if r["texture"]]).pivot(index="space", columns="metric", values="loo_acc")

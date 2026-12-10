@@ -49,7 +49,7 @@ function overview() {
     `Interaction terms change Lasso RMSE from ${usd(inter[0].rmse)} to ${usd(inter[1].rmse)} (hand-crafted) and ${usd(inter[2].rmse)} (full degree-2).`,
     `Lasso zeroes ${zeroed.length}/${sel.photo.length} photo features under random linkage${zeroed.length ? ': ' + zeroed.join(', ') : ''}.`,
     `Photo gain (Lasso RMSE): ${signed(rl.gain_rmse, usd)} random, ${signed(al.gain_rmse, usd)} aligned — photos only help when they carry information beyond Overall Qual.`,
-    `Best CV pipeline: ${R.cv.best.space.toUpperCase()} histogram${R.cv.best.texture ? ' + gradient/LBP texture' : ''}, ${R.cv.best.metric} similarity, k-NN for similarity search; logistic-regression classifier → ${pct(R.cv.classifier.test_acc)} on the test split.`,
+    `Best CV pipeline: ${R.cv.best.space.toUpperCase()} histogram${R.cv.best.texture ? ' + gradient/LBP texture' : ''}, ${R.cv.best.metric} similarity, k-NN for similarity search; Extra Trees classifier → ${pct(R.cv.classifier.test_acc)} on the test split, ${pct(R.cv.classifier.web_cv_acc)} on held-out web photos.`,
   ].map(s => `<li>${s}</li>`).join('');
 }
 
@@ -85,7 +85,7 @@ document.querySelectorAll('#modeSeg button').forEach(b => b.onclick = () => lass
 function cvTab() {
   const c = R.cv, b = c.best;
   const k = c.classifier;
-  $('#cvKpis').innerHTML = [[pct(k.test_acc), `Classifier test acc · LOO ${pct(k.loo_acc)}`], [pct(b.test_acc), 'k-NN test accuracy'], [`${b.space.toUpperCase()} · ${b.metric}`, 'Similarity search'],
+  $('#cvKpis').innerHTML = [[pct(k.test_acc), `Classifier test acc · CV ${pct(k.cv_acc)} · web photos ${pct(k.web_cv_acc)}`], [pct(b.test_acc), 'k-NN test accuracy'], [`${b.space.toUpperCase()} · ${b.metric}`, 'Similarity search'],
     [`${c.counts.exterior ?? 0} / ${c.counts.interior ?? 0}`, 'Exterior / interior images']].map(([v, l]) => `<div class="kpi"><b>${v}</b><span>${l}</span></div>`).join('');
   const g = c.grid.filter(r => r.texture === b.texture), metrics = [...new Set(g.map(r => r.metric))];
   chart('cvChart', { type: 'bar', data: { labels: ['RGB', 'HSV', 'GRAY'], datasets: metrics.map((m, i) => ({ label: m, backgroundColor: COLORS[i],
@@ -120,7 +120,7 @@ function buildForm() {
       if (!r.ok) throw new Error(d.detail);
       $('#estResult').innerHTML = `<h3>Estimated sale price</h3><div class="price">${usd(d.price_tabular)} <small>tabular model</small></div>
         <p>Photo-aware model: <b>${usd(d.price_with_photo)}</b> (${signed(d.photo_effect, usd)} from your photos vs typical photos; simulated aligned linkage)</p>
-        ${d.photos.length ? d.photos.map(p => `<p class="note">${p.view === 'ext' ? 'Exterior' : 'Interior'} photo → classified <span class="tag">${p.label}</span> (${pct(p.confidence)}) · brightness ${p.scores.brightness.toFixed(2)}, clutter ${p.scores.clutter.toFixed(2)}</p>`).join('')
+        ${d.photos.length ? d.photos.map(p => `<p class="note">${p.view === 'ext' ? 'Exterior' : 'Interior'} photo → classified <span class="tag">${p.label}</span> (${pct(p.confidence)}) · brightness ${p.scores.brightness.toFixed(2)}, clutter ${p.scores.clutter.toFixed(2)}</p>${(p.warnings || []).map(w => `<p class="note">⚠ ${w}</p>`).join('')}`).join('')
           : '<p class="note">No photos uploaded — dataset-median photo scores used.</p>'}
         <p class="note">Holdout RMSE of this model family ≈ ${usd(R.tabular.photo.find(p => p.linkage === 'random' && p.model === 'GradientBoosting').without.rmse)}; treat the estimate as a range, not a point.</p>`;
     } catch (err) { toast(err.message); } finally { btn.disabled = false; btn.textContent = 'Estimate'; }
@@ -141,11 +141,12 @@ async function analysePhoto(file) {
     if (!r.ok) throw new Error(d.detail);
     const sc = d.scores, max = { brightness: 1, edge_density: .3, clutter: 1, colorfulness: 1, sharpness: 10, contrast: .5, lbp_entropy: 1 };
     if (!d.accepted) {
-      $('#photoResult').innerHTML = `<h3>Photo rejected</h3><p>This image is outside what the model was trained on, so no label or scores are reported.</p><ul class="findings">${d.reasons.map(r => `<li>${r}</li>`).join('')}</ul>`;
+      $('#photoResult').innerHTML = `<h3>Photo rejected</h3><p>This does not look like a photograph, so no label or scores are reported.</p><ul class="findings">${d.reasons.map(r => `<li>${r}</li>`).join('')}</ul>`;
       $('#neighbours').innerHTML = '<p class="muted">No reliable match.</p>'; return;
     }
     $('#photoResult').innerHTML = `<h3>Predicted view: <span class="tag">${d.label}</span> <span class="note">${pct(d.confidence)} confidence</span></h3>
       <div class="bars">${Object.entries(sc).map(([k, v]) => `<div class="row"><span>${k.replace('_', ' ')}</span><div class="bar"><i style="width:${Math.min(100, v / max[k] * 100)}%"></i></div><span>${v.toFixed(3)}</span></div>`).join('')}</div>
+      ${(d.warnings || []).map(w => `<p class="note">⚠ ${w}</p>`).join('')}
       <p class="note">Descriptor: ${d.config.space.toUpperCase()} histogram${d.config.texture ? ' + gradient/LBP texture' : ''} · ${d.config.metric} similarity</p>`;
     $('#neighbours').innerHTML = d.neighbours.map(n => `<figure><img src="/images/${encodeURI(n.path)}" loading="lazy"><figcaption>${n.label} · ${n.similarity.toFixed(3)}</figcaption></figure>`).join('');
   } catch (err) { toast(err.message); $('#photoResult').innerHTML = '<p class="muted">Analysis failed.</p>'; }

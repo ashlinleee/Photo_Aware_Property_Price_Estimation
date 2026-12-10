@@ -4,6 +4,7 @@ stages:
     deps:
       - dataset/AmesHousing.csv
       - dataset/Property listing photos.v2i.folder
+      - dataset/web_photos
       - app/train.py
       - app/cv_features.py
       - app/config.py
