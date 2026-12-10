@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Photo-Aware Property Price Estimation</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/static/styles.css">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+<aside class="side">
+  <div class="brand"><span class="logo">◧</span><div><b>PhotoValue</b><small>Case Study 6 · FE &amp; MLOps</small></div></div>
+  <nav>
+    <button data-tab="overview" class="active">Overview</button>
+    <button data-tab="estimate">Price estimator</button>
+    <button data-tab="photo">Photo lab</button>
+    <button data-tab="fe">Feature engineering</button>
+    <button data-tab="lasso">Lasso selection</button>
+    <button data-tab="cv">Computer vision</button>
+  </nav>
+  <div class="side-foot" id="health">checking…</div>
+</aside>
+
+<main>
+<section id="overview" class="tab active">
+  <header><h1>Do listing photos make price models better?</h1>
+  <p class="lead">Ames Housing (2,930 sales) + 155 labelled listing photos. Photo scores — brightness, edge density, clutter, colourfulness, sharpness — are added to tabular features and tested with scaling, interactions and embedded selection instead of assumed to help.</p></header>
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card"><h3>Gain from photo features (holdout RMSE, $)</h3><canvas id="gainChart"></canvas><p class="note" id="gainNote"></p></div>
+    <div class="card"><h3>Key findings</h3><ul id="findings" class="findings"></ul></div>
+  </div>
+</section>
+
+<section id="estimate" class="tab">
+  <header><h1>Price estimator</h1><p class="lead">Two deployed gradient-boosting models: tabular-only and tabular + photo scores. Add photos to see whether they move the estimate.</p></header>
+  <div class="grid2">
+    <form id="estForm" class="card form"></form>
+    <div class="card result" id="estResult"><p class="muted">Fill the form and press <b>Estimate</b>.</p></div>
+  </div>
+</section>
+
+<section id="photo" class="tab">
+  <header><h1>Photo lab</h1><p class="lead">Pixels → HSV/greyscale → photo scores + descriptor → similarity → interior/exterior label via k-NN.</p></header>
+  <div class="grid2">
+    <div class="card"><label class="drop" id="drop"><input type="file" id="photoInput" accept="image/*" hidden><span>Drop a listing photo or click to upload</span><img id="preview" alt=""></label></div>
+    <div class="card" id="photoResult"><p class="muted">No photo analysed yet.</p></div>
+  </div>
+  <div class="card"><h3>Most similar photos in the index</h3><div id="neighbours" class="thumbs"></div></div>
+</section>
+
+<section id="fe" class="tab">
+  <header><h1>Feature engineering</h1><p class="lead">Scaling comparison across model families, and whether interaction / polynomial terms help.</p></header>
+  <div class="card"><h3>Scaling: holdout RMSE ($) by model and scaler</h3><canvas id="scaleChart" height="110"></canvas><p class="note">Tree models are scale-invariant; distance (KNN) and penalised linear models are not.</p></div>
+  <div class="card"><h3>Interactions &amp; polynomial terms</h3><div id="interTable"></div></div>
+  <div class="card"><h3>With vs without photo scores</h3><div id="photoTable"></div></div>
+</section>
+
+<section id="lasso" class="tab">
+  <header><h1>Lasso selection report</h1><p class="lead">Which photo features survive L1 shrinkage? Compared against ElasticNet and random-forest importances.</p></header>
+  <div class="seg" id="modeSeg"><button data-mode="random" class="active">Random linkage</button><button data-mode="aligned">Quality-aligned linkage</button></div>
+  <div class="grid2">
+    <div class="card"><h3>Photo features</h3><div id="selTable"></div></div>
+    <div class="card"><h3>Top Lasso coefficients (standardised, log-price)</h3><canvas id="lassoChart" height="260"></canvas></div>
+  </div>
+</section>
+
+<section id="cv" class="tab">
+  <header><h1>Computer vision pipeline</h1><p class="lead">Colour space × descriptor × similarity grid, chosen on validation and reported on the untouched test split.</p></header>
+  <div class="kpis" id="cvKpis"></div>
+  <div class="grid2">
+    <div class="card"><h3>Leave-one-out accuracy (train+valid) by colour space &amp; metric</h3><canvas id="cvChart"></canvas></div>
+    <div class="card"><h3>Test confusion matrix</h3><div id="confusion"></div><h3 style="margin-top:1.5rem">Mean photo scores by class</h3><div id="scoreStats"></div></div>
+  </div>
+</section>
+</main>
+<div id="toast"></div>
+<script src="/static/app.js"></script>
+</body>
+</html>

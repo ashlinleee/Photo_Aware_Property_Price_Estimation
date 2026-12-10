@@ -1,0 +1,290 @@
+"""Reproducible training + experiment pipeline. Run: python -m app.train"""
+import json
+import time
+import warnings
+
+import joblib
+import numpy as np
+import pandas as pd
+from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
+from sklearn.linear_model import ElasticNetCV, LassoCV, LogisticRegression, RidgeCV
+from sklearn.metrics import confusion_matrix, mean_absolute_error, mean_squared_error, r2_score
+from sklearn.model_selection import KFold, LeaveOneOut, cross_val_predict, cross_val_score, train_test_split
+from sklearn.neighbors import KNeighborsRegressor
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import FunctionTransformer, MinMaxScaler, PolynomialFeatures, RobustScaler, StandardScaler
+
+from . import config as C
+from .cv_features import classifier_features, descriptor, knn_label, load_image, photo_scores
+
+# Deprecation notices from newer scikit-learn (e.g. LogisticRegression C -> alpha) don't change results
+warnings.filterwarnings("ignore", category=FutureWarning)
+rng = np.random.default_rng(C.SEED)
+KF = KFold(5, shuffle=True, random_state=C.SEED)
+
+
+# ----------------------------------------------------------------- Computer vision
+def load_images():
+    rows = []
+    for split in ("train", "valid", "test"):
+        for cls in ("exterior", "interior"):
+            for p in sorted((C.split_dir(split) / cls).glob("*.jpg")):
+                bgr = load_image(p)
+                rows.append(dict(path=f"{split}/{cls}/{p.name}", split=split, label=cls, bgr=bgr,
+                                 **photo_scores(bgr)))
+    return rows
+
+
+def cv_experiments(imgs):
+    tr = [r for r in imgs if r["split"] == "train"]
+    va = [r for r in imgs if r["split"] == "valid"]
+    out = {"grid": []}
+    best = None
+    for space in ("rgb", "hsv", "gray"):
+        for texture in (False, True):
+            dtr = np.array([descriptor(r["bgr"], space, texture) for r in tr])
+            for metric in ("cosine", "chi2", "euclidean", "intersection"):
+                def acc(rows):
+                    return float(np.mean([knn_label(descriptor(r["bgr"], space, texture), dtr,
+                                                    [t["label"] for t in tr], metric)[0] == r["label"] for r in rows]))
+                a_val = acc(va)
+                # leave-one-out on train+valid: finer-grained tie-break that never touches test
+                pool = tr + va
+                dp = np.array([descriptor(r["bgr"], space, texture) for r in pool])
+                lab = np.array([r["label"] for r in pool])
+                loo = float(np.mean([knn_label(dp[i], np.delete(dp, i, 0), list(np.delete(lab, i)), metric)[0] == lab[i]
+                                     for i in range(len(pool))]))
+                out["grid"].append(dict(space=space, texture=texture, metric=metric, val_acc=a_val, loo_acc=loo))
+                key = (a_val, loo)
+                if best is None or key > best[0]:
+                    best = (key, space, texture, metric)
+    _, space, texture, metric = best
+    # Final index = train+valid, reported on held-out test
+    idx_rows = [r for r in imgs if r["split"] != "test"]
+    te = [r for r in imgs if r["split"] == "test"]
+    db = np.array([descriptor(r["bgr"], space, texture) for r in idx_rows])
+    labels = [r["label"] for r in idx_rows]
+    preds = [knn_label(descriptor(r["bgr"], space, texture), db, labels, metric)[0] for r in te]
+    y = [r["label"] for r in te]
+    out["best"] = dict(space=space, texture=texture, metric=metric,
+                       test_acc=float(np.mean(np.array(preds) == np.array(y))),
+                       confusion=confusion_matrix(y, preds, labels=["exterior", "interior"]).tolist(),
+                       labels=["exterior", "interior"])
+    # Final label model: logistic regression on descriptor + scores + scene cues. k-NN scores 100% in-domain
+    # but fails on photos that look different from the training set (e.g. Indian OLX listings); a linear
+    # classifier generalises better. k-NN is kept for similarity search and out-of-domain rejection.
+    # scikit-learn >= 1.10 renamed C to alpha (= 1/C); use whichever this version accepts so no warning is raised
+    reg = {"alpha": 10.0} if "alpha" in LogisticRegression().get_params() else {"C": 0.1}
+    clf = make_pipeline(StandardScaler(), LogisticRegression(**reg, max_iter=5000, class_weight="balanced"))
+    Xi = np.array([classifier_features(r["bgr"]) for r in idx_rows])
+    yi = np.array(labels)
+    loo = float((cross_val_predict(clf, Xi, yi, cv=LeaveOneOut(), n_jobs=-1) == yi).mean())
+    clf.fit(Xi, yi)
+    pc = clf.predict(np.array([classifier_features(r["bgr"]) for r in te]))
+    out["classifier"] = dict(model="LogisticRegression (descriptor + scores + scene cues)", loo_acc=loo,
+                             test_acc=float(np.mean(pc == np.array(y))),
+                             confusion=confusion_matrix(y, pc, labels=["exterior", "interior"]).tolist(),
+                             knn_test_acc=float(np.mean(np.array(preds) == np.array(y))))
+    joblib.dump(clf, C.ART_DIR / "cv_classifier.joblib")
+    np.savez(C.ART_DIR / "cv_index.npz", db=db, labels=np.array(labels),
+             paths=np.array([r["path"] for r in idx_rows]))
+    # Score distributions per class (for the report / UI)
+    df = pd.DataFrame([{k: r[k] for k in ["label", *C.PHOTO_SCORES]} for r in imgs])
+    out["score_stats"] = df.groupby("label")[C.PHOTO_SCORES].mean().round(4).to_dict(orient="index")
+    out["counts"] = df["label"].value_counts().to_dict()
+    ref = df[[r["split"] != "test" for r in imgs]][C.PHOTO_SCORES]  # train+valid only
+    out["score_range"] = {s: [float(ref[s].min()), float(ref[s].max())] for s in C.PHOTO_SCORES}
+    out["config"] = dict(space=space, texture=texture, metric=metric)
+    return out
+
+
+# ----------------------------------------------------------------- Tabular
+def load_ames():
+    df = pd.read_csv(C.CSV_PATH)
+    df = df[df["Gr Liv Area"] < 4000].reset_index(drop=True)  # De Cock's recommended outlier removal
+    for q in ("Kitchen Qual", "Exter Qual"):
+        df[q] = df[q].map(C.QUAL_MAP).fillna(3)
+    return df
+
+
+def link_photos(df, imgs, mode):
+    """Assign one exterior + one interior photo per house.
+    random  : uniform seeded draw -> honest test (photos carry no price signal by construction)
+    aligned : simulated portal where better homes get better-looking photos (rank-matched on a
+              photo appeal score with noise) -> tests whether photo scores add value *beyond* tabular quality."""
+    r = np.random.default_rng(C.SEED + (0 if mode == "random" else 1))
+    out = {}
+    for view in ("exterior", "interior"):
+        pool = pd.DataFrame([{k: i[k] for k in C.PHOTO_SCORES} for i in imgs if i["label"] == view])
+        if mode == "random":
+            pick = r.integers(0, len(pool), len(df))
+        else:
+            z = (pool - pool.mean()) / pool.std()
+            appeal = z["brightness"] + z["colorfulness"] + z["sharpness"] - z["clutter"]
+            order = np.argsort(appeal.values)
+            latent = df["Overall Qual"].values + df["Overall Cond"].values * 0.3 + r.normal(0, 1.5, len(df))
+            q = pd.Series(latent).rank(pct=True).values
+            pick = order[np.clip((q * len(pool) + r.normal(0, len(pool) * 0.1, len(df))).astype(int), 0, len(pool) - 1)]
+        pre = "ext" if view == "exterior" else "int"
+        for s in C.PHOTO_SCORES:
+            out[f"{pre}_{s}"] = pool[s].values[pick]
+    return df.assign(**out)
+
+
+def add_interactions(X):
+    X = X.copy()
+    X["area_x_qual"] = X["Gr Liv Area"] * X["Overall Qual"]
+    X["area_x_cond"] = X["Gr Liv Area"] * X["Overall Cond"]
+    X["qual_x_age"] = X["Overall Qual"] * (2010 - X["Year Built"])
+    X["bsmt_x_qual"] = X["Total Bsmt SF"] * X["Overall Qual"]
+    if "ext_brightness" in X:
+        X["area_x_extbright"] = X["Gr Liv Area"] * X["ext_brightness"]
+        X["qual_x_intclutter"] = X["Overall Qual"] * X["int_clutter"]
+    return X
+
+
+def matrix(df, photo=False, inter=False, neighborhoods=None):
+    cols = C.NUM_FEATURES + (C.PHOTO_FEATURES if photo else [])
+    X = df[cols].astype(float).copy()
+    X = X.fillna(X.median())
+    if inter:
+        X = add_interactions(X)
+    nb = pd.Categorical(df["Neighborhood"], categories=neighborhoods)
+    return pd.concat([X, pd.get_dummies(nb, prefix="nb").astype(float).set_axis(X.index)], axis=1)
+
+
+def metrics(y_log, p_log):
+    y, p = np.expm1(y_log), np.expm1(p_log)
+    return dict(rmse=float(np.sqrt(mean_squared_error(y, p))), mae=float(mean_absolute_error(y, p)),
+                r2=float(r2_score(y, p)), rmse_log=float(np.sqrt(mean_squared_error(y_log, p_log))))
+
+
+def fit_eval(model, Xtr, ytr, Xte, yte):
+    t = time.time()
+    model.fit(Xtr, ytr)
+    m = metrics(yte, model.predict(Xte))
+    m["cv_rmse_log"] = float(-cross_val_score(model, Xtr, ytr, cv=KF, scoring="neg_root_mean_squared_error", n_jobs=-1).mean())
+    m["fit_s"] = round(time.time() - t, 2)
+    return m
+
+
+def lasso():
+    return LassoCV(cv=KF, random_state=C.SEED, max_iter=20000, alphas=60)
+
+
+def gbr():
+    return GradientBoostingRegressor(n_estimators=400, learning_rate=0.05, max_depth=3, subsample=0.8,
+                                     random_state=C.SEED)
+
+
+def tabular_experiments(base_df, imgs):
+    nbs = sorted(base_df["Neighborhood"].unique())
+    y = np.log1p(base_df["SalePrice"].values)
+    idx_tr, idx_te = train_test_split(np.arange(len(base_df)), test_size=0.2, random_state=C.SEED)
+    res = {"n_rows": int(len(base_df)), "n_train": int(len(idx_tr)), "n_test": int(len(idx_te))}
+
+    def split(X):
+        return X.iloc[idx_tr], y[idx_tr], X.iloc[idx_te], y[idx_te]
+
+    # 1) Scaling comparison (base features)
+    Xb = matrix(base_df, neighborhoods=nbs)
+    scalers = {"None": FunctionTransformer(), "Standard": StandardScaler(), "MinMax": MinMaxScaler(),
+               "Robust": RobustScaler()}
+    models = {"Lasso": lasso, "Ridge": lambda: RidgeCV(alphas=np.logspace(-3, 3, 30)),
+              "KNN": lambda: KNeighborsRegressor(10, weights="distance"),
+              "RandomForest": lambda: RandomForestRegressor(300, n_jobs=-1, random_state=C.SEED)}
+    res["scaling"] = []
+    for mn, mk in models.items():
+        for sn, sc in scalers.items():
+            m = fit_eval(make_pipeline(sc, mk()), *split(Xb))
+            res["scaling"].append(dict(model=mn, scaler=sn, **m))
+            print("scaling", mn, sn, round(m["rmse"]))
+
+    # 2) Interactions / polynomial (Lasso + Standard; GBR as non-linear reference)
+    res["interactions"] = []
+    num_only = Xb[C.NUM_FEATURES]
+    poly_X = pd.concat([pd.DataFrame(PolynomialFeatures(2, include_bias=False).fit_transform(StandardScaler().fit_transform(num_only)),
+                                     index=Xb.index), Xb.drop(columns=C.NUM_FEATURES)], axis=1)
+    poly_X.columns = poly_X.columns.astype(str)
+    sets = {"Base": Xb, "Base + hand-crafted interactions": matrix(base_df, inter=True, neighborhoods=nbs),
+            "Base + full degree-2 polynomial": poly_X}
+    for name, X in sets.items():
+        for mn, mk in (("Lasso", lasso), ("GradientBoosting", gbr)):
+            m = fit_eval(make_pipeline(StandardScaler(), mk()), *split(X))
+            res["interactions"].append(dict(feature_set=name, model=mn, n_features=int(X.shape[1]), **m))
+            print("inter", name, mn, round(m["rmse"]))
+
+    # 3) Photo gain under both linkage modes + 4) embedded selection
+    res["photo"], res["selection"] = [], {}
+    for mode in ("random", "aligned"):
+        d = link_photos(base_df, imgs, mode)
+        Xw = matrix(d, photo=True, inter=True, neighborhoods=nbs)
+        Xo = matrix(d, photo=False, inter=True, neighborhoods=nbs)
+        for mn, mk in (("Lasso", lasso), ("GradientBoosting", gbr)):
+            mo = fit_eval(make_pipeline(StandardScaler(), mk()), *split(Xo))
+            mw = fit_eval(make_pipeline(StandardScaler(), mk()), *split(Xw))
+            res["photo"].append(dict(linkage=mode, model=mn, without=mo, with_photo=mw,
+                                     gain_rmse=mo["rmse"] - mw["rmse"], gain_r2=mw["r2"] - mo["r2"],
+                                     gain_mae=mo["mae"] - mw["mae"]))
+            print("photo", mode, mn, round(mo["rmse"]), round(mw["rmse"]))
+        Xtr, ytr, _, _ = split(Xw)
+        sc = StandardScaler().fit(Xtr)
+        Z = sc.transform(Xtr)
+        las = lasso().fit(Z, ytr)
+        en = ElasticNetCV(l1_ratio=[0.2, 0.5, 0.8], cv=KF, max_iter=20000, alphas=40).fit(Z, ytr)
+        rf = RandomForestRegressor(300, n_jobs=-1, random_state=C.SEED).fit(Xtr, ytr)
+        cols = list(Xw.columns)
+        photo_cols = [c for c in cols if c in C.PHOTO_FEATURES or c in ("area_x_extbright", "qual_x_intclutter")]
+        coef = dict(zip(cols, las.coef_))
+        encoef = dict(zip(cols, en.coef_))
+        imp = dict(zip(cols, rf.feature_importances_))
+        res["selection"][mode] = dict(
+            lasso_alpha=float(las.alpha_), enet_alpha=float(en.alpha_), enet_l1_ratio=float(en.l1_ratio_),
+            n_features=len(cols), lasso_nonzero=int(np.sum(las.coef_ != 0)), enet_nonzero=int(np.sum(en.coef_ != 0)),
+            photo=[dict(feature=c, lasso=float(coef[c]), enet=float(encoef[c]), rf_importance=float(imp[c]),
+                        zeroed=bool(coef[c] == 0)) for c in photo_cols],
+            top_lasso=sorted(([c, float(v)] for c, v in coef.items() if v != 0), key=lambda t: -abs(t[1]))[:15],
+            top_rf=sorted(([c, float(v)] for c, v in imp.items()), key=lambda t: -t[1])[:15],
+        )
+    return res, nbs
+
+
+def train_deploy(base_df, imgs, nbs):
+    """Deployed models: tabular-only and tabular+photo (random linkage, i.e. no fabricated signal)."""
+    y = np.log1p(base_df["SalePrice"].values)
+    d = link_photos(base_df, imgs, "random")
+    out = {}
+    for name, photo in (("base", False), ("photo", True)):
+        X = matrix(d, photo=photo, inter=True, neighborhoods=nbs)
+        model = make_pipeline(StandardScaler(), gbr()).fit(X, y)
+        joblib.dump({"model": model, "columns": list(X.columns), "photo": photo}, C.ART_DIR / f"model_{name}.joblib")
+        out[name] = list(X.columns)
+    defaults = base_df[C.NUM_FEATURES].median().to_dict()
+    return dict(defaults=defaults, neighborhoods=nbs,
+                photo_defaults=d[C.PHOTO_FEATURES].median().to_dict())
+
+
+def main():
+    import sys
+    C.ART_DIR.mkdir(exist_ok=True)
+    t = time.time()
+    imgs = load_images()
+    cv = cv_experiments(imgs)
+    print("CV best", cv["best"], "classifier", cv["classifier"])
+    res_path = C.ART_DIR / "results.json"
+    if "--cv-only" in sys.argv and res_path.exists():  # refresh only the vision artifacts
+        results = json.loads(res_path.read_text())
+        results["cv"] = cv
+        res_path.write_text(json.dumps(results, indent=2, default=float))
+        print("cv-only done in", round(time.time() - t, 1), "s")
+        return
+    df = load_ames()
+    tab, nbs = tabular_experiments(df, imgs)
+    meta = train_deploy(df, imgs, nbs)
+    results = dict(cv=cv, tabular=tab, meta=meta, runtime_s=round(time.time() - t, 1), seed=C.SEED)
+    (C.ART_DIR / "results.json").write_text(json.dumps(results, indent=2, default=float))
+    print("done in", results["runtime_s"], "s")
+
+
+if __name__ == "__main__":
+    main()

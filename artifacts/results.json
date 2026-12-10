@@ -1,0 +1,1087 @@
+{
+  "cv": {
+    "grid": [
+      {
+        "space": "rgb",
+        "texture": false,
+        "metric": "cosine",
+        "val_acc": 0.96875,
+        "loo_acc": 0.9571428571428572
+      },
+      {
+        "space": "rgb",
+        "texture": false,
+        "metric": "chi2",
+        "val_acc": 1.0,
+        "loo_acc": 0.9928571428571429
+      },
+      {
+        "space": "rgb",
+        "texture": false,
+        "metric": "euclidean",
+        "val_acc": 1.0,
+        "loo_acc": 0.9714285714285714
+      },
+      {
+        "space": "rgb",
+        "texture": false,
+        "metric": "intersection",
+        "val_acc": 1.0,
+        "loo_acc": 0.9785714285714285
+      },
+      {
+        "space": "rgb",
+        "texture": true,
+        "metric": "cosine",
+        "val_acc": 1.0,
+        "loo_acc": 0.9714285714285714
+      },
+      {
+        "space": "rgb",
+        "texture": true,
+        "metric": "chi2",
+        "val_acc": 1.0,
+        "loo_acc": 0.9928571428571429
+      },
+      {
+        "space": "rgb",
+        "texture": true,
+        "metric": "euclidean",
+        "val_acc": 1.0,
+        "loo_acc": 0.9714285714285714
+      },
+      {
+        "space": "rgb",
+        "texture": true,
+        "metric": "intersection",
+        "val_acc": 1.0,
+        "loo_acc": 0.9928571428571429
+      },
+      {
+        "space": "hsv",
+        "texture": false,
+        "metric": "cosine",
+        "val_acc": 1.0,
+        "loo_acc": 0.9785714285714285
+      },
+      {
+        "space": "hsv",
+        "texture": false,
+        "metric": "chi2",
+        "val_acc": 1.0,
+        "loo_acc": 0.9857142857142858
+      },
+      {
+        "space": "hsv",
+        "texture": false,
+        "metric": "euclidean",
+        "val_acc": 1.0,
+        "loo_acc": 0.9714285714285714
+      },
+      {
+        "space": "hsv",
+        "texture": false,
+        "metric": "intersection",
+        "val_acc": 1.0,
+        "loo_acc": 0.9928571428571429
+      },
+      {
+        "space": "hsv",
+        "texture": true,
+        "metric": "cosine",
+        "val_acc": 1.0,
+        "loo_acc": 0.9785714285714285
+      },
+      {
+        "space": "hsv",
+        "texture": true,
+        "metric": "chi2",
+        "val_acc": 1.0,
+        "loo_acc": 0.9928571428571429
+      },
+      {
+        "space": "hsv",
+        "texture": true,
+        "metric": "euclidean",
+        "val_acc": 0.96875,
+        "loo_acc": 0.9714285714285714
+      },
+      {
+        "space": "hsv",
+        "texture": true,
+        "metric": "intersection",
+        "val_acc": 1.0,
+        "loo_acc": 1.0
+      },
+      {
+        "space": "gray",
+        "texture": false,
+        "metric": "cosine",
+        "val_acc": 0.875,
+        "loo_acc": 0.8428571428571429
+      },
+      {
+        "space": "gray",
+        "texture": false,
+        "metric": "chi2",
+        "val_acc": 0.875,
+        "loo_acc": 0.8571428571428571
+      },
+      {
+        "space": "gray",
+        "texture": false,
+        "metric": "euclidean",
+        "val_acc": 0.84375,
+        "loo_acc": 0.8142857142857143
+      },
+      {
+        "space": "gray",
+        "texture": false,
+        "metric": "intersection",
+        "val_acc": 0.84375,
+        "loo_acc": 0.8571428571428571
+      },
+      {
+        "space": "gray",
+        "texture": true,
+        "metric": "cosine",
+        "val_acc": 0.9375,
+        "loo_acc": 0.9285714285714286
+      },
+      {
+        "space": "gray",
+        "texture": true,
+        "metric": "chi2",
+        "val_acc": 0.96875,
+        "loo_acc": 0.9357142857142857
+      },
+      {
+        "space": "gray",
+        "texture": true,
+        "metric": "euclidean",
+        "val_acc": 0.9375,
+        "loo_acc": 0.9214285714285714
+      },
+      {
+        "space": "gray",
+        "texture": true,
+        "metric": "intersection",
+        "val_acc": 1.0,
+        "loo_acc": 0.9428571428571428
+      }
+    ],
+    "best": {
+      "space": "hsv",
+      "texture": true,
+      "metric": "intersection",
+      "test_acc": 1.0,
+      "confusion": [
+        [
+          5,
+          0
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "labels": [
+        "exterior",
+        "interior"
+      ]
+    },
+    "classifier": {
+      "model": "LogisticRegression (descriptor + scores + scene cues)",
+      "loo_acc": 0.9928571428571429,
+      "test_acc": 0.9333333333333333,
+      "confusion": [
+        [
+          4,
+          1
+        ],
+        [
+          0,
+          10
+        ]
+      ],
+      "knn_test_acc": 1.0
+    },
+    "score_stats": {
+      "exterior": {
+        "brightness": 0.5022,
+        "edge_density": 0.0864,
+        "clutter": 0.4531,
+        "colorfulness": 0.567,
+        "sharpness": 7.7307
+      },
+      "interior": {
+        "brightness": 0.6414,
+        "edge_density": 0.0532,
+        "clutter": 0.2802,
+        "colorfulness": 0.3685,
+        "sharpness": 6.7878
+      }
+    },
+    "counts": {
+      "interior": 113,
+      "exterior": 42
+    },
+    "score_range": {
+      "brightness": [
+        0.16386760636871936,
+        0.7869967591528799
+      ],
+      "edge_density": [
+        0.0060882568359375,
+        0.1547698974609375
+      ],
+      "clutter": [
+        0.015625,
+        0.8203125
+      ],
+      "colorfulness": [
+        0.04612402388448949,
+        1.0499143197142393
+      ],
+      "sharpness": [
+        5.022073625650921,
+        8.331655229234853
+      ]
+    },
+    "config": {
+      "space": "hsv",
+      "texture": true,
+      "metric": "intersection"
+    }
+  },
+  "tabular": {
+    "n_rows": 2925,
+    "n_train": 2340,
+    "n_test": 585,
+    "scaling": [
+      {
+        "model": "Lasso",
+        "scaler": "None",
+        "rmse": 32577.75036304592,
+        "mae": 21657.24568143312,
+        "r2": 0.8507262421009218,
+        "rmse_log": 0.1647043809162859,
+        "cv_rmse_log": 0.18258376043064178,
+        "fit_s": 0.19
+      },
+      {
+        "model": "Lasso",
+        "scaler": "Standard",
+        "rmse": 22915.905411352374,
+        "mae": 14863.14978487858,
+        "r2": 0.9261389757326561,
+        "rmse_log": 0.10796845724614446,
+        "cv_rmse_log": 0.1344725422366928,
+        "fit_s": 0.14
+      },
+      {
+        "model": "Lasso",
+        "scaler": "MinMax",
+        "rmse": 22780.796719372625,
+        "mae": 14825.683955256425,
+        "r2": 0.9270073549723381,
+        "rmse_log": 0.10782854498915806,
+        "cv_rmse_log": 0.13501525189220143,
+        "fit_s": 0.18
+      },
+      {
+        "model": "Lasso",
+        "scaler": "Robust",
+        "rmse": 22911.428137145776,
+        "mae": 14866.573877445246,
+        "r2": 0.9261678346188705,
+        "rmse_log": 0.10798131894841098,
+        "cv_rmse_log": 0.1354220495897919,
+        "fit_s": 0.12
+      },
+      {
+        "model": "Ridge",
+        "scaler": "None",
+        "rmse": 22950.020035555754,
+        "mae": 14786.350313950636,
+        "r2": 0.9259189000607988,
+        "rmse_log": 0.10782510476930461,
+        "cv_rmse_log": 0.13508343689617813,
+        "fit_s": 0.08
+      },
+      {
+        "model": "Ridge",
+        "scaler": "Standard",
+        "rmse": 22928.850660783675,
+        "mae": 14798.482507569572,
+        "r2": 0.9260555036262084,
+        "rmse_log": 0.1078526192911397,
+        "cv_rmse_log": 0.13468049667125448,
+        "fit_s": 0.16
+      },
+      {
+        "model": "Ridge",
+        "scaler": "MinMax",
+        "rmse": 22845.340109349076,
+        "mae": 14788.604186881379,
+        "r2": 0.9265931581579138,
+        "rmse_log": 0.1077854672509859,
+        "cv_rmse_log": 0.13472129381874579,
+        "fit_s": 0.13
+      },
+      {
+        "model": "Ridge",
+        "scaler": "Robust",
+        "rmse": 22949.961564686197,
+        "mae": 14786.376937234083,
+        "r2": 0.9259192775402787,
+        "rmse_log": 0.10782505663359712,
+        "cv_rmse_log": 0.13522152968847473,
+        "fit_s": 0.09
+      },
+      {
+        "model": "KNN",
+        "scaler": "None",
+        "rmse": 41453.82209337693,
+        "mae": 27751.744350327135,
+        "r2": 0.7583034549310247,
+        "rmse_log": 0.21135299521129086,
+        "cv_rmse_log": 0.22961452490572426,
+        "fit_s": 0.14
+      },
+      {
+        "model": "KNN",
+        "scaler": "Standard",
+        "rmse": 28403.745118275307,
+        "mae": 18061.377525080457,
+        "r2": 0.8865270102467481,
+        "rmse_log": 0.134386820175562,
+        "cv_rmse_log": 0.16710276184462913,
+        "fit_s": 0.11
+      },
+      {
+        "model": "KNN",
+        "scaler": "MinMax",
+        "rmse": 28747.261720010953,
+        "mae": 18432.98917399167,
+        "r2": 0.8837657146481644,
+        "rmse_log": 0.13849657299893917,
+        "cv_rmse_log": 0.17247604340484032,
+        "fit_s": 0.05
+      },
+      {
+        "model": "KNN",
+        "scaler": "Robust",
+        "rmse": 25752.55348761575,
+        "mae": 16356.185367182916,
+        "r2": 0.9067214299613331,
+        "rmse_log": 0.1205056055277833,
+        "cv_rmse_log": 0.15258385865612994,
+        "fit_s": 0.05
+      },
+      {
+        "model": "RandomForest",
+        "scaler": "None",
+        "rmse": 23508.822926631834,
+        "mae": 14890.289933370745,
+        "r2": 0.9222674251746477,
+        "rmse_log": 0.11484658124938843,
+        "cv_rmse_log": 0.1474521817270388,
+        "fit_s": 3.77
+      },
+      {
+        "model": "RandomForest",
+        "scaler": "Standard",
+        "rmse": 23512.917888530745,
+        "mae": 14874.423666451992,
+        "r2": 0.9222403426060041,
+        "rmse_log": 0.11479643498866002,
+        "cv_rmse_log": 0.14778410275958667,
+        "fit_s": 3.76
+      },
+      {
+        "model": "RandomForest",
+        "scaler": "MinMax",
+        "rmse": 23537.260351623616,
+        "mae": 14905.886834874571,
+        "r2": 0.9220792531639824,
+        "rmse_log": 0.11489773440136886,
+        "cv_rmse_log": 0.1474482647504014,
+        "fit_s": 3.43
+      },
+      {
+        "model": "RandomForest",
+        "scaler": "Robust",
+        "rmse": 23488.562294812396,
+        "mae": 14881.435055744378,
+        "r2": 0.9224013521203098,
+        "rmse_log": 0.11475500078585678,
+        "cv_rmse_log": 0.14746908943646328,
+        "fit_s": 5.02
+      }
+    ],
+    "interactions": [
+      {
+        "feature_set": "Base",
+        "model": "Lasso",
+        "n_features": 43,
+        "rmse": 22915.905411352374,
+        "mae": 14863.14978487858,
+        "r2": 0.9261389757326561,
+        "rmse_log": 0.10796845724614446,
+        "cv_rmse_log": 0.1344725422366928,
+        "fit_s": 0.18
+      },
+      {
+        "feature_set": "Base",
+        "model": "GradientBoosting",
+        "n_features": 43,
+        "rmse": 21165.765450337098,
+        "mae": 13634.97556119551,
+        "r2": 0.9369900344296515,
+        "rmse_log": 0.10511973297208822,
+        "cv_rmse_log": 0.13569693183201342,
+        "fit_s": 3.01
+      },
+      {
+        "feature_set": "Base + hand-crafted interactions",
+        "model": "Lasso",
+        "n_features": 47,
+        "rmse": 22941.709845274472,
+        "mae": 14866.460752890795,
+        "r2": 0.9259725398028551,
+        "rmse_log": 0.10790318922019382,
+        "cv_rmse_log": 0.1350631655690558,
+        "fit_s": 0.27
+      },
+      {
+        "feature_set": "Base + hand-crafted interactions",
+        "model": "GradientBoosting",
+        "n_features": 47,
+        "rmse": 21120.659727834773,
+        "mae": 13595.5341805781,
+        "r2": 0.9372583055357648,
+        "rmse_log": 0.1046936720299728,
+        "cv_rmse_log": 0.13721102332946486,
+        "fit_s": 3.63
+      },
+      {
+        "feature_set": "Base + full degree-2 polynomial",
+        "model": "Lasso",
+        "n_features": 163,
+        "rmse": 23071.7577600528,
+        "mae": 14033.376192644015,
+        "r2": 0.9251308934608616,
+        "rmse_log": 0.10391098514894548,
+        "cv_rmse_log": 0.13338444152616938,
+        "fit_s": 0.5
+      },
+      {
+        "feature_set": "Base + full degree-2 polynomial",
+        "model": "GradientBoosting",
+        "n_features": 163,
+        "rmse": 21436.23595747656,
+        "mae": 13884.298690731708,
+        "r2": 0.935369377085047,
+        "rmse_log": 0.11281933963359916,
+        "cv_rmse_log": 0.1412730300180606,
+        "fit_s": 25.77
+      }
+    ],
+    "photo": [
+      {
+        "linkage": "random",
+        "model": "Lasso",
+        "without": {
+          "rmse": 22941.709845274472,
+          "mae": 14866.460752890795,
+          "r2": 0.9259725398028551,
+          "rmse_log": 0.10790318922019382,
+          "cv_rmse_log": 0.1350631655690558,
+          "fit_s": 0.2
+        },
+        "with_photo": {
+          "rmse": 22882.444899971153,
+          "mae": 14877.919590226911,
+          "r2": 0.9263545136552679,
+          "rmse_log": 0.10785685635284421,
+          "cv_rmse_log": 0.13502817134472517,
+          "fit_s": 0.18
+        },
+        "gain_rmse": 59.26494530331911,
+        "gain_r2": 0.0003819738524127869,
+        "gain_mae": -11.45883733611663
+      },
+      {
+        "linkage": "random",
+        "model": "GradientBoosting",
+        "without": {
+          "rmse": 21120.659727834773,
+          "mae": 13595.5341805781,
+          "r2": 0.9372583055357648,
+          "rmse_log": 0.1046936720299728,
+          "cv_rmse_log": 0.13721102332946486,
+          "fit_s": 3.65
+        },
+        "with_photo": {
+          "rmse": 21810.569644127605,
+          "mae": 14233.142127251494,
+          "r2": 0.9330924232284826,
+          "rmse_log": 0.10775614507425339,
+          "cv_rmse_log": 0.13855156088928436,
+          "fit_s": 5.85
+        },
+        "gain_rmse": -689.9099162928323,
+        "gain_r2": -0.004165882307282209,
+        "gain_mae": -637.6079466733936
+      },
+      {
+        "linkage": "aligned",
+        "model": "Lasso",
+        "without": {
+          "rmse": 22941.709845274472,
+          "mae": 14866.460752890795,
+          "r2": 0.9259725398028551,
+          "rmse_log": 0.10790318922019382,
+          "cv_rmse_log": 0.1350631655690558,
+          "fit_s": 0.25
+        },
+        "with_photo": {
+          "rmse": 23002.808009116172,
+          "mae": 14884.741240186393,
+          "r2": 0.9255777161691872,
+          "rmse_log": 0.10804013638593063,
+          "cv_rmse_log": 0.13502260861669468,
+          "fit_s": 0.23
+        },
+        "gain_rmse": -61.098163841699716,
+        "gain_r2": -0.00039482363366794004,
+        "gain_mae": -18.280487295598505
+      },
+      {
+        "linkage": "aligned",
+        "model": "GradientBoosting",
+        "without": {
+          "rmse": 21120.659727834773,
+          "mae": 13595.5341805781,
+          "r2": 0.9372583055357648,
+          "rmse_log": 0.1046936720299728,
+          "cv_rmse_log": 0.13721102332946486,
+          "fit_s": 3.57
+        },
+        "with_photo": {
+          "rmse": 22246.635999469465,
+          "mae": 14041.682796864017,
+          "r2": 0.9303902647749475,
+          "rmse_log": 0.10589386561449113,
+          "cv_rmse_log": 0.13729687159931822,
+          "fit_s": 5.47
+        },
+        "gain_rmse": -1125.9762716346922,
+        "gain_r2": -0.006868040760817373,
+        "gain_mae": -446.14861628591643
+      }
+    ],
+    "selection": {
+      "random": {
+        "lasso_alpha": 0.0013731357865728964,
+        "enet_alpha": 0.00694862083243676,
+        "enet_l1_ratio": 0.2,
+        "n_features": 59,
+        "lasso_nonzero": 43,
+        "enet_nonzero": 41,
+        "photo": [
+          {
+            "feature": "ext_brightness",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.002744071016406421,
+            "zeroed": true
+          },
+          {
+            "feature": "ext_edge_density",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.0022887506229038314,
+            "zeroed": true
+          },
+          {
+            "feature": "ext_clutter",
+            "lasso": -0.0,
+            "enet": -0.0,
+            "rf_importance": 0.002678436436634124,
+            "zeroed": true
+          },
+          {
+            "feature": "ext_colorfulness",
+            "lasso": -0.00043256745030388106,
+            "enet": -0.0012962747199036183,
+            "rf_importance": 0.0034821162837278233,
+            "zeroed": false
+          },
+          {
+            "feature": "ext_sharpness",
+            "lasso": 0.002376075302656581,
+            "enet": 0.0020759840589813327,
+            "rf_importance": 0.0029543144992797243,
+            "zeroed": false
+          },
+          {
+            "feature": "int_brightness",
+            "lasso": -0.00027088898698371573,
+            "enet": -0.00013087135525862082,
+            "rf_importance": 0.003648166051586759,
+            "zeroed": false
+          },
+          {
+            "feature": "int_edge_density",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.002510104904818135,
+            "zeroed": true
+          },
+          {
+            "feature": "int_clutter",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.0027055076080589385,
+            "zeroed": true
+          },
+          {
+            "feature": "int_colorfulness",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.00427197560784399,
+            "zeroed": true
+          },
+          {
+            "feature": "int_sharpness",
+            "lasso": 0.0,
+            "enet": -0.0,
+            "rf_importance": 0.004707237281022224,
+            "zeroed": true
+          },
+          {
+            "feature": "area_x_extbright",
+            "lasso": 0.0015496823658572316,
+            "enet": 0.0035431913767639232,
+            "rf_importance": 0.00461133342884583,
+            "zeroed": false
+          },
+          {
+            "feature": "qual_x_intclutter",
+            "lasso": 0.002718269413913763,
+            "enet": 0.0029094184384002683,
+            "rf_importance": 0.008448422709830167,
+            "zeroed": false
+          }
+        ],
+        "top_lasso": [
+          [
+            "Gr Liv Area",
+            0.10931523160343808
+          ],
+          [
+            "Overall Qual",
+            0.09168932808638466
+          ],
+          [
+            "Year Built",
+            0.0909297541085257
+          ],
+          [
+            "Total Bsmt SF",
+            0.06223118696442062
+          ],
+          [
+            "Overall Cond",
+            0.05421005672327281
+          ],
+          [
+            "Fireplaces",
+            0.025838866444544615
+          ],
+          [
+            "Lot Area",
+            0.023088135242285087
+          ],
+          [
+            "Garage Area",
+            0.02245383059078351
+          ],
+          [
+            "Kitchen Qual",
+            0.02228237861817251
+          ],
+          [
+            "nb_Crawfor",
+            0.020585131112180702
+          ],
+          [
+            "nb_OldTown",
+            -0.019209136150919976
+          ],
+          [
+            "nb_IDOTRR",
+            -0.01886974064427945
+          ],
+          [
+            "nb_MeadowV",
+            -0.018572616556441338
+          ],
+          [
+            "Garage Cars",
+            0.017041780387205496
+          ],
+          [
+            "area_x_cond",
+            0.01626074756729068
+          ]
+        ],
+        "top_rf": [
+          [
+            "area_x_qual",
+            0.6595107025285418
+          ],
+          [
+            "bsmt_x_qual",
+            0.1097901057494432
+          ],
+          [
+            "area_x_cond",
+            0.04127889112469453
+          ],
+          [
+            "Year Built",
+            0.028236378288970257
+          ],
+          [
+            "Lot Area",
+            0.015322896961870997
+          ],
+          [
+            "Year Remod/Add",
+            0.013726410401514736
+          ],
+          [
+            "Garage Area",
+            0.011883145798536714
+          ],
+          [
+            "Overall Qual",
+            0.010395986471698723
+          ],
+          [
+            "Garage Cars",
+            0.00850758281998818
+          ],
+          [
+            "qual_x_intclutter",
+            0.008448422709830167
+          ],
+          [
+            "qual_x_age",
+            0.007353809310731689
+          ],
+          [
+            "Total Bsmt SF",
+            0.007344870773025353
+          ],
+          [
+            "nb_OldTown",
+            0.00675778110762412
+          ],
+          [
+            "1st Flr SF",
+            0.006639449152861723
+          ],
+          [
+            "Gr Liv Area",
+            0.004988896358348438
+          ]
+        ]
+      },
+      "aligned": {
+        "lasso_alpha": 0.0013731357865728964,
+        "enet_alpha": 0.00694862083243676,
+        "enet_l1_ratio": 0.2,
+        "n_features": 59,
+        "lasso_nonzero": 40,
+        "enet_nonzero": 39,
+        "photo": [
+          {
+            "feature": "ext_brightness",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.0027244447840554277,
+            "zeroed": true
+          },
+          {
+            "feature": "ext_edge_density",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.0019850827289605,
+            "zeroed": true
+          },
+          {
+            "feature": "ext_clutter",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.002395892017327792,
+            "zeroed": true
+          },
+          {
+            "feature": "ext_colorfulness",
+            "lasso": -0.0005416745541948334,
+            "enet": -0.00026116099541675155,
+            "rf_importance": 0.002911086949027741,
+            "zeroed": false
+          },
+          {
+            "feature": "ext_sharpness",
+            "lasso": 0.003305996069258498,
+            "enet": 0.003605522525252077,
+            "rf_importance": 0.0027719932882042547,
+            "zeroed": false
+          },
+          {
+            "feature": "int_brightness",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.0037320634791405244,
+            "zeroed": true
+          },
+          {
+            "feature": "int_edge_density",
+            "lasso": -0.0,
+            "enet": -0.0,
+            "rf_importance": 0.0027260068227452625,
+            "zeroed": true
+          },
+          {
+            "feature": "int_clutter",
+            "lasso": -0.0,
+            "enet": -0.0,
+            "rf_importance": 0.0017668232869473151,
+            "zeroed": true
+          },
+          {
+            "feature": "int_colorfulness",
+            "lasso": -0.002978925181453882,
+            "enet": -0.0026875957218777963,
+            "rf_importance": 0.00432458875542306,
+            "zeroed": false
+          },
+          {
+            "feature": "int_sharpness",
+            "lasso": -0.0,
+            "enet": -0.0,
+            "rf_importance": 0.0027484755934616264,
+            "zeroed": true
+          },
+          {
+            "feature": "area_x_extbright",
+            "lasso": 0.0,
+            "enet": 0.0,
+            "rf_importance": 0.005514322526204551,
+            "zeroed": true
+          },
+          {
+            "feature": "qual_x_intclutter",
+            "lasso": -0.0,
+            "enet": 0.0,
+            "rf_importance": 0.0021557646325757553,
+            "zeroed": true
+          }
+        ],
+        "top_lasso": [
+          [
+            "Gr Liv Area",
+            0.1101607329847325
+          ],
+          [
+            "Overall Qual",
+            0.09257703444469517
+          ],
+          [
+            "Year Built",
+            0.09122133724764701
+          ],
+          [
+            "Total Bsmt SF",
+            0.060575508043004676
+          ],
+          [
+            "Overall Cond",
+            0.05416227029524907
+          ],
+          [
+            "Fireplaces",
+            0.026024912152172973
+          ],
+          [
+            "Lot Area",
+            0.023180188252427424
+          ],
+          [
+            "Garage Area",
+            0.02268209968593643
+          ],
+          [
+            "Kitchen Qual",
+            0.02204965605948336
+          ],
+          [
+            "nb_Crawfor",
+            0.020650815342208705
+          ],
+          [
+            "nb_OldTown",
+            -0.018726195464785635
+          ],
+          [
+            "nb_IDOTRR",
+            -0.01856724382206763
+          ],
+          [
+            "nb_MeadowV",
+            -0.018553846534312905
+          ],
+          [
+            "Garage Cars",
+            0.016915700345770723
+          ],
+          [
+            "area_x_cond",
+            0.01649938911140192
+          ]
+        ],
+        "top_rf": [
+          [
+            "area_x_qual",
+            0.6601182219495004
+          ],
+          [
+            "bsmt_x_qual",
+            0.10996683678247132
+          ],
+          [
+            "area_x_cond",
+            0.04182912974372815
+          ],
+          [
+            "Year Built",
+            0.028529742842810013
+          ],
+          [
+            "Lot Area",
+            0.015910453042520922
+          ],
+          [
+            "Garage Area",
+            0.013864024302153197
+          ],
+          [
+            "Year Remod/Add",
+            0.013719346201917892
+          ],
+          [
+            "Overall Qual",
+            0.012213366220547093
+          ],
+          [
+            "Garage Cars",
+            0.008747623817453669
+          ],
+          [
+            "qual_x_age",
+            0.008226532670621864
+          ],
+          [
+            "Total Bsmt SF",
+            0.007665587899269748
+          ],
+          [
+            "1st Flr SF",
+            0.007178262238553153
+          ],
+          [
+            "nb_OldTown",
+            0.006819322082024295
+          ],
+          [
+            "area_x_extbright",
+            0.005514322526204551
+          ],
+          [
+            "Gr Liv Area",
+            0.005023457051513985
+          ]
+        ]
+      }
+    }
+  },
+  "meta": {
+    "defaults": {
+      "Gr Liv Area": 1441.0,
+      "Overall Qual": 6.0,
+      "Overall Cond": 5.0,
+      "Year Built": 1973.0,
+      "Year Remod/Add": 1993.0,
+      "Total Bsmt SF": 989.5,
+      "1st Flr SF": 1082.0,
+      "Garage Cars": 2.0,
+      "Garage Area": 480.0,
+      "Full Bath": 2.0,
+      "TotRms AbvGrd": 6.0,
+      "Fireplaces": 1.0,
+      "Lot Area": 9428.0,
+      "Kitchen Qual": 3.0,
+      "Exter Qual": 3.0
+    },
+    "neighborhoods": [
+      "Blmngtn",
+      "Blueste",
+      "BrDale",
+      "BrkSide",
+      "ClearCr",
+      "CollgCr",
+      "Crawfor",
+      "Edwards",
+      "Gilbert",
+      "Greens",
+      "GrnHill",
+      "IDOTRR",
+      "Landmrk",
+      "MeadowV",
+      "Mitchel",
+      "NAmes",
+      "NPkVill",
+      "NWAmes",
+      "NoRidge",
+      "NridgHt",
+      "OldTown",
+      "SWISU",
+      "Sawyer",
+      "SawyerW",
+      "Somerst",
+      "StoneBr",
+      "Timber",
+      "Veenker"
+    ],
+    "photo_defaults": {
+      "ext_brightness": 0.5450071447035846,
+      "ext_edge_density": 0.0817413330078125,
+      "ext_clutter": 0.44140625,
+      "ext_colorfulness": 0.5231345110388245,
+      "ext_sharpness": 7.782095825076509,
+      "int_brightness": 0.6345987357345282,
+      "int_edge_density": 0.05218505859375,
+      "int_clutter": 0.27734375,
+      "int_colorfulness": 0.3746232480932503,
+      "int_sharpness": 6.904292755002379
+    }
+  },
+  "runtime_s": 89.6,
+  "seed": 42
+}
