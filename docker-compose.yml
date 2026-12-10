@@ -9,6 +9,9 @@ services:
     build: .
     ports: ["8000:8000"]
     depends_on: [mlflow]
+    environment:
+      MLFLOW_TRACKING_URI: http://mlflow:5000
+      MODEL_SOURCE: local
     restart: unless-stopped
 volumes:
   mlflow-data:

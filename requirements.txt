@@ -1,10 +1,10 @@
 fastapi>=0.115
 uvicorn[standard]>=0.32
 python-multipart>=0.0.20
-scikit-learn>=1.6
+scikit-learn~=1.10.0  # pinned: saved models only load with the version that trained them
 pandas>=2.2
 numpy>=1.26
 opencv-python-headless>=4.10
 joblib>=1.4
+mlflow>=3.0
 streamlit>=1.40
-opencv-python

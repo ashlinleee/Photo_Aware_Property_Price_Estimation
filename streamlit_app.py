@@ -82,8 +82,13 @@ with tabs[0]:
     st.bar_chart(pd.DataFrame({"Without photos": [p["without"]["rmse"] for p in T["photo"]],
                                "With photos": [p["with_photo"]["rmse"] for p in T["photo"]]},
                               index=[f"{p['model']} · {p['linkage']}" for p in T["photo"]]), stack=False)
-    st.info("Photo scores add no measurable value: Lasso changes by ±$61, gradient boosting gets worse. "
-            "Lasso zeroes brightness, edge density and clutter.")
+    sd = lambda v: ("+" if v >= 0 else "−") + f"${abs(v):,.0f}"
+    lg = [p["gain_rmse"] for p in T["photo"] if p["model"] == "Lasso"]
+    gg = [p["gain_rmse"] for p in T["photo"] if p["model"] != "Lasso"]
+    nz = [sum(f["zeroed"] for f in T["selection"][m]["photo"]) for m in ("random", "aligned")]
+    st.info(f"Photo scores add no measurable value (gain = RMSE without − with; + means photos helped): "
+            f"Lasso {sd(min(lg))} to {sd(max(lg))}, gradient boosting {sd(min(gg))} to {sd(max(gg))}. "
+            f"Lasso zeroes {min(nz)}–{max(nz)} of {len(T['selection']['random']['photo'])} photo features.")
 
 with tabs[1]:
     st.write("Two gradient-boosting models: tabular-only and tabular + photo scores.")
@@ -110,9 +115,14 @@ with tabs[1]:
                 photos.update({f"{pre}_{s}": a["scores"][s] for s in C.PHOTO_SCORES})
         if ok:
             p = predict(row, nb, photos)
-            c1, c2 = st.columns(2)
+            p0 = predict(row, nb, dict(M["photo_defaults"]))["photo"]  # photo model with typical (median) photos
+            c1, c2, c3 = st.columns(3)
             c1.metric("Tabular model", usd(p["base"]))
-            c2.metric("With photo scores", usd(p["photo"]), usd(p["photo"] - p["base"]))
+            c2.metric("Photo-aware model", usd(p["photo"]), f"{p['photo'] - p0:+,.0f} $ from your photos" if (ext or intr) else None)
+            c3.metric("Photo-aware, typical photos", usd(p0))
+            st.caption("The photo-aware model is trained on a simulated portal where better-looking photos go with better "
+                       "homes (aligned linkage), so brighter, sharper, less cluttered photos raise the estimate. The "
+                       "evaluation shows photos add no real accuracy on this data; treat the photo effect as a demo.")
             st.caption(f"Holdout RMSE ≈ {usd(rnd['without']['rmse'])}; treat the estimate as a range.")
 
 with tabs[2]:

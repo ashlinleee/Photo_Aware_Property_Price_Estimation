@@ -139,8 +139,8 @@ async def predict(features: str = Form(...), exterior: UploadFile | None = File(
             for s in C.PHOTO_SCORES:
                 photos[f"{pre}_{s}"] = a["scores"][s]
     out = {}
-    for name, bundle in models().items():
-        X = pd.DataFrame([{**row, **(photos if bundle["photo"] else {})}])
+    for name, bundle, ph in [(k, b, photos) for k, b in models().items()] + [("photo_none", models()["photo"], m["photo_defaults"])]:
+        X = pd.DataFrame([{**row, **(ph if bundle["photo"] else {})}])
         X = add_interactions(X)
         for n in m["neighborhoods"]:
             X[f"nb_{n}"] = 1.0 if n == nb else 0.0
@@ -150,7 +150,8 @@ async def predict(features: str = Form(...), exterior: UploadFile | None = File(
             raise HTTPException(500, f"Model prediction failed ({type(e).__name__}: {e}). "
                                      "Re-train with `python -m app.train` in this environment.")
     return dict(price_tabular=out["base"], price_with_photo=out["photo"],
-                photo_delta=out["photo"] - out["base"], photos=used, inputs={**row, "Neighborhood": nb})
+                photo_delta=out["photo"] - out["base"], price_photo_no_upload=out["photo_none"],
+                photo_effect=out["photo"] - out["photo_none"], photos=used, inputs={**row, "Neighborhood": nb})
 
 
 @app.get("/images/{rel:path}")

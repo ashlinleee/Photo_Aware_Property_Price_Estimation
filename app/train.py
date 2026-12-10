@@ -6,6 +6,7 @@ import warnings
 import joblib
 import numpy as np
 import pandas as pd
+from sklearn.compose import ColumnTransformer
 from sklearn.ensemble import GradientBoostingRegressor, RandomForestRegressor
 from sklearn.linear_model import ElasticNetCV, LassoCV, LogisticRegression, RidgeCV
 from sklearn.metrics import confusion_matrix, mean_absolute_error, mean_squared_error, r2_score
@@ -218,16 +219,19 @@ def tabular_experiments(base_df, imgs):
 
     # 2) Interactions / polynomial (Lasso + Standard; GBR as non-linear reference)
     res["interactions"] = []
-    num_only = Xb[C.NUM_FEATURES]
-    poly_X = pd.concat([pd.DataFrame(PolynomialFeatures(2, include_bias=False).fit_transform(StandardScaler().fit_transform(num_only)),
-                                     index=Xb.index), Xb.drop(columns=C.NUM_FEATURES)], axis=1)
-    poly_X.columns = poly_X.columns.astype(str)
-    sets = {"Base": Xb, "Base + hand-crafted interactions": matrix(base_df, inter=True, neighborhoods=nbs),
-            "Base + full degree-2 polynomial": poly_X}
-    for name, X in sets.items():
+    # Polynomial expansion lives *inside* the pipeline so scaler + PolynomialFeatures are fitted on the training
+    # fold only (no preprocessing leakage into the holdout or CV validation folds).
+    def poly():
+        return ColumnTransformer([("poly", make_pipeline(StandardScaler(), PolynomialFeatures(2, include_bias=False)),
+                                   C.NUM_FEATURES)], remainder="passthrough")
+    sets = {"Base": (Xb, None), "Base + hand-crafted interactions": (matrix(base_df, inter=True, neighborhoods=nbs), None),
+            "Base + full degree-2 polynomial": (Xb, poly)}
+    for name, (X, pre) in sets.items():
+        n_feat = int(poly().fit(X.iloc[idx_tr]).transform(X.iloc[:1]).shape[1]) if pre else int(X.shape[1])
         for mn, mk in (("Lasso", lasso), ("GradientBoosting", gbr)):
-            m = fit_eval(make_pipeline(StandardScaler(), mk()), *split(X))
-            res["interactions"].append(dict(feature_set=name, model=mn, n_features=int(X.shape[1]), **m))
+            steps = ([pre()] if pre else []) + [StandardScaler(), mk()]
+            m = fit_eval(make_pipeline(*steps), *split(X))
+            res["interactions"].append(dict(feature_set=name, model=mn, n_features=n_feat, **m))
             print("inter", name, mn, round(m["rmse"]))
 
     # 3) Photo gain under both linkage modes + 4) embedded selection
@@ -279,9 +283,11 @@ def tabular_experiments(base_df, imgs):
 
 
 def train_deploy(base_df, imgs, nbs):
-    """Deployed models: tabular-only and tabular+photo (random linkage, i.e. no fabricated signal)."""
+    """Deployed models: tabular-only and tabular+photo. The photo model is trained under the *aligned* linkage
+    (simulated portal where better homes have better-looking photos) so the estimator responds to photo quality.
+    This is a demo assumption: the evaluation (tabular_experiments) shows photos add no real accuracy."""
     y = np.log1p(base_df["SalePrice"].values)
-    d = link_photos(base_df, imgs, "random")
+    d = link_photos(base_df, imgs, "aligned")
     out = {}
     for name, photo in (("base", False), ("photo", True)):
         X = matrix(d, photo=photo, inter=True, neighborhoods=nbs)
@@ -290,7 +296,7 @@ def train_deploy(base_df, imgs, nbs):
         out[name] = list(X.columns)
     defaults = base_df[C.NUM_FEATURES].median().to_dict()
     return dict(defaults=defaults, neighborhoods=nbs,
-                photo_defaults=d[C.PHOTO_FEATURES].median().to_dict())
+                photo_defaults=d[C.PHOTO_FEATURES].median().to_dict(), photo_linkage="aligned")
 
 
 def log_mlflow(results):
@@ -342,6 +348,15 @@ def register_models(mlflow):
             info = mlflow.sklearn.log_model(b["model"], name=f"model_{k}", **kw)
         except TypeError:  # mlflow < 2.20 uses artifact_path
             info = mlflow.sklearn.log_model(b["model"], artifact_path=f"model_{k}", **kw)
+        except Exception as exc:
+            if "serialization" not in str(exc).lower() and "skops" not in str(exc).lower():
+                raise
+            kw["serialization_format"] = "cloudpickle"
+            kw.pop("skops_trusted_types", None)
+            try:
+                info = mlflow.sklearn.log_model(b["model"], name=f"model_{k}", **kw)
+            except TypeError:  # MLflow versions that predate the name parameter
+                info = mlflow.sklearn.log_model(b["model"], artifact_path=f"model_{k}", **kw)
         client.set_registered_model_alias(f"{C.MLFLOW_MODEL}-{k}", "champion", info.registered_model_version)
         print("registered", f"{C.MLFLOW_MODEL}-{k}", "v" + str(info.registered_model_version))
 

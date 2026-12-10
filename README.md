@@ -22,7 +22,7 @@ Render: push the repo, then add `render.yaml` as a Blueprint (Docker runtime, he
 | `REPORT.md` | Integrated report (~1500 words) |
 
 ## Photo ↔ house linkage
-The photos come from a separate Roboflow set and are **not** linked to Ames rows. Two seeded linkages are used: **random** (an honest null test, and the one used by the deployed model) and **aligned** (a simulated portal where better homes get better-looking photos). See REPORT.md.
+The photos come from a separate Roboflow set and are **not** linked to Ames rows. Two seeded linkages are used: **random** (an honest null test) and **aligned** (a simulated portal where better homes get better-looking photos). The deployed photo-aware estimator is trained under aligned linkage so it responds to photo quality; this is a demo assumption, since the evaluation shows photos add no real accuracy. See REPORT.md.
 
 ## Push to GitHub
 ```bash
